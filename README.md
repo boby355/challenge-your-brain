@@ -1,5 +1,7 @@
 # تحدي عقل — Challenge Your Brain
 
+## [▶ افتح اللعبة / Open the game](https://boby355.github.io/challenge-your-brain/)
+
 3D browser game built with Three.js. Step 1: the brain character and its expression stickers.
 
 ## التشغيل من الهاتف
