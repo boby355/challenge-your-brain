@@ -1,0 +1,21 @@
+{
+  "folder": "faces",
+  "default": "NEUTRAL",
+  "expressions": {
+    "NEUTRAL":   { "file": "neutral.png",   "label": "طبيعي",    "priority": 0 },
+    "HAPPY":     { "file": "happy.png",     "label": "فرح",      "priority": 2 },
+    "LAUGHING":  { "file": "laughing.png",  "label": "ضحك",      "priority": 2 },
+    "ANGRY":     { "file": "angry.png",     "label": "غضب",      "priority": 3 },
+    "SHOCKED":   { "file": "shocked.png",   "label": "صدمة",     "priority": 4, "duration": 1800 },
+    "THINKING":  { "file": "thinking.png",  "label": "تفكير",    "priority": 1 },
+    "CONFUSED":  { "file": "confused.png",  "label": "حيرة",     "priority": 2 },
+    "ARROGANT":  { "file": "arrogant.png",  "label": "غرور",     "priority": 2 },
+    "SMUG":      { "file": "smug.png",      "label": "استهزاء",  "priority": 2 },
+    "SAD":       { "file": "sad.png",       "label": "حزن",      "priority": 2 },
+    "SURRENDER": { "file": "surrender.png", "label": "استسلام",  "priority": 2 },
+    "HOPEFUL":   { "file": "hopeful.png",   "label": "رجاء",     "priority": 2 },
+    "BORED":     { "file": "bored.png",     "label": "ملل",      "priority": 1 },
+    "SURPRISED": { "file": "surprised.png", "label": "مفاجأة",   "priority": 3, "duration": 1500 },
+    "ANNOYED":   { "file": "annoyed.png",   "label": "انزعاج",   "priority": 3 }
+  }
+}
