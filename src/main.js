@@ -1,76 +1,88 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildFaceSurface } from './faceSurface.js';
 import { FaceExpressionManager } from './FaceExpressionManager.js';
+import { loadRoom, skyTexture, softShadow, TABLE, FLOOR_Y } from './room.js';
+import { SeatedView } from './seatedView.js';
 
 // Where the face sits on the brain (model units). Adjust here if needed.
 const FACE = { width: 0.6, height: 0.6 * 340 / 320, centerX: 0, centerY: 0.168 };
+// The Brain stands near the far end of the table.
+const BRAIN = { scale: 0.74, z: -0.62, halfHeight: 0.4853 };
 
 const stage = document.getElementById('stage');
 const status = document.getElementById('status');
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 stage.append(renderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 20);
-const hemi = new THREE.HemisphereLight(0xffffff, 0x554455, 2.4);
-const sun = new THREE.DirectionalLight(0xffffff, 1.8);
-sun.position.set(1, 2, 3);
+scene.background = skyTexture();
+scene.fog = new THREE.Fog(0xbfeaf5, 6, 20);
+const hemi = new THREE.HemisphereLight(0xe8f8ff, 0x5a93a8, 2.1);
+const sun = new THREE.DirectionalLight(0xfff6ea, 1.4);
+sun.position.set(1.5, 3, 2);
 scene.add(hemi, sun);
-
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.enablePan = false;
-controls.enableDamping = true;
-controls.minPolarAngle = Math.PI * 0.25;
-controls.maxPolarAngle = Math.PI * 0.62;
-
-function frame() {
-  const { clientWidth: w, clientHeight: h } = stage;
-  renderer.setSize(w, h);
-  camera.aspect = w / h;
-  camera.updateProjectionMatrix();
-  // Distance that keeps the whole character (about 0.9 x 1.1) on screen.
-  const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-  const d = Math.max(0.55 / t, 0.46 / (t * camera.aspect)) + 0.35;
-  camera.position.sub(controls.target).setLength(d).add(controls.target);
-  controls.minDistance = d * 0.6;
-  controls.maxDistance = d * 1.5;
-}
-camera.position.set(0, 0, 3);
-new ResizeObserver(frame).observe(stage);
 
 // Lighting presets, to check the face stays readable.
 const LIGHTS = [
-  { name: 'إضاءة: عادية', sky: 0xffffff, hemi: 2.4, sun: 1.8, face: 0xffffff },
-  { name: 'إضاءة: خافتة', sky: 0x8890b0, hemi: 1.0, sun: 0.7, face: 0xbfc2d0 },
-  { name: 'إضاءة: دافئة', sky: 0xffd2a0, hemi: 2.0, sun: 1.6, face: 0xffead4 },
+  { name: 'إضاءة: نهار', sky: 0xe8f8ff, hemi: 2.1, sun: 1.4, face: 0xffffff },
+  { name: 'إضاءة: مساء', sky: 0xa6b8e8, hemi: 1.3, sun: 0.8, face: 0xd2d8ea },
+  { name: 'إضاءة: دافئة', sky: 0xffe2bd, hemi: 1.9, sun: 1.5, face: 0xfff0dc },
 ];
 
 try {
-  const gltf = await new GLTFLoader().loadAsync('assets/models/brain_character.glb');
+  const [room, gltf] = await Promise.all([
+    loadRoom('assets/models/room.glb'),
+    new GLTFLoader().loadAsync('assets/models/brain_character.glb'),
+  ]);
+  scene.add(room);
+
   const body = gltf.scene;
-  body.rotation.y = -Math.PI / 2;     // the model's front is +X; turn it to the camera
+  body.rotation.y = -Math.PI / 2;     // the model's front is +X; turn it to the player
   const character = new THREE.Group();
   character.add(body);
-  const surface = buildFaceSurface(body, FACE);
+  const surface = buildFaceSurface(body, FACE);   // built before scaling
   const face = await FaceExpressionManager.load('assets/stickers/expressions.json', surface);
   character.add(face.mesh);
+  character.scale.setScalar(BRAIN.scale);
+  const feet = BRAIN.halfHeight * BRAIN.scale;
+  character.position.set(0, feet, BRAIN.z);
   scene.add(character);
 
+  const brainShadow = softShadow(0.75, 0.45, 0.5);
+  brainShadow.position.set(0, 0.002, BRAIN.z + 0.02);
+  const tableShadow = softShadow(TABLE.halfWidth * 4, TABLE.halfLength * 3, 0.4);
+  tableShadow.position.y = FLOOR_Y + 0.008;
+  scene.add(brainShadow, tableShadow);
+
+  const view = new SeatedView(renderer.domElement, character);
+  const resize = () => {
+    renderer.setSize(stage.clientWidth, stage.clientHeight);
+    view.resize(stage.clientWidth, stage.clientHeight);
+  };
+  new ResizeObserver(resize).observe(stage);
+  resize();
+
   buildButtons(face);
+  const panel = document.getElementById('panel');
+  const toggle = document.getElementById('toggle');
+  toggle.onclick = () => {
+    panel.hidden = !panel.hidden;
+    toggle.setAttribute('aria-expanded', !panel.hidden);
+  };
+  document.getElementById('recenter').onclick = () => view.recenter();
+  document.getElementById('talk').onclick = () => face.talk(3000);
+  document.getElementById('blink').onclick = (e) => {
+    const on = (face.animator.blinking = !face.animator.blinking);
+    e.target.textContent = on ? 'الرمش: يعمل' : 'الرمش: متوقف';
+  };
   let light = 0;
   document.getElementById('light').onclick = (e) => {
     const L = LIGHTS[(light = (light + 1) % LIGHTS.length)];
     hemi.color.set(L.sky); hemi.intensity = L.hemi; sun.intensity = L.sun;
     face.material.color.set(L.face);
     e.target.textContent = L.name;
-  };
-  document.getElementById('talk').onclick = () => face.talk(3000);
-  document.getElementById('blink').onclick = (e) => {
-    const on = (face.animator.blinking = !face.animator.blinking);
-    e.target.textContent = on ? 'الرمش: يعمل' : 'الرمش: متوقف';
   };
   let moving = true;
   document.getElementById('motion').onclick = (e) => {
@@ -79,23 +91,24 @@ try {
   };
 
   const clock = new THREE.Timer();
+  clock.connect(document);            // no time jump after switching apps
   let time = 0;
-  renderer.setAnimationLoop((stamp) => {
-    clock.update(stamp);
+  renderer.setAnimationLoop(() => {
+    clock.update();
     const dt = Math.min(clock.getDelta(), 0.1);
     if (moving) time += dt;
     // Idle motion moves the whole character, so the face can never detach.
-    character.position.y = Math.sin(time * 1.8) * 0.008;
-    character.rotation.z = Math.sin(time * 0.9) * 0.015;
+    character.position.y = feet + Math.abs(Math.sin(time * 1.8)) * 0.008;
+    character.rotation.set(0, view.turn, Math.sin(time * 0.9) * 0.015);
     face.update(dt * 1000);
-    controls.update();
-    renderer.render(scene, camera);
+    view.update(dt);
+    renderer.render(scene, view.camera);
   });
   status.hidden = true;
-  window.game = { face, camera, controls };   // for testing from the console
+  window.game = { face, view, character, camera: view.camera };   // for testing from the console
 } catch (error) {
   console.error(error);
-  status.textContent = 'تعذر تحميل الشخصية. أعد تحميل الصفحة.';
+  status.textContent = 'تعذر تحميل الغرفة. أعد تحميل الصفحة.';
 }
 
 function buildButtons(face) {
