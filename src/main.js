@@ -67,6 +67,11 @@ try {
     face.material.color.set(L.face);
     e.target.textContent = L.name;
   };
+  document.getElementById('talk').onclick = () => face.talk(3000);
+  document.getElementById('blink').onclick = (e) => {
+    const on = (face.animator.blinking = !face.animator.blinking);
+    e.target.textContent = on ? 'الرمش: يعمل' : 'الرمش: متوقف';
+  };
   let moving = true;
   document.getElementById('motion').onclick = (e) => {
     moving = !moving;

@@ -50,3 +50,40 @@ export class ExpressionState {
     this.onChange(next);
   }
 }
+
+// Blinking and talking. They only swap the eyes or mouth of the current face.
+export class FaceAnimator {
+  constructor(random = Math.random) {
+    this.random = random;
+    this.blinking = true;       // can be switched off
+    this.time = 0;
+    this.talkLeft = 0;
+    this.nextBlink = this.#pause();
+  }
+
+  talk(ms) { this.talkLeft = ms; this.talkTime = 0; }
+  stopTalking() { this.talkLeft = 0; }
+  get talking() { return this.talkLeft > 0; }
+
+  // Returns which frame to show: null, 'blink', 'talk' or 'blink_talk'.
+  update(dt, canBlink = true) {
+    this.time += dt;
+    let closed = false;
+    if (this.time >= this.nextBlink) {
+      closed = this.blinking && canBlink;
+      if (this.time >= this.nextBlink + BLINK) { this.time = 0; this.nextBlink = this.#pause(); closed = false; }
+    }
+    let open = false;
+    if (this.talkLeft > 0) {
+      this.talkLeft -= dt;
+      this.talkTime += dt;
+      open = this.talkLeft > 0 && Math.floor(this.talkTime / SYLLABLE) % 2 === 0;
+    }
+    if (closed && open) return 'blink_talk';
+    return closed ? 'blink' : open ? 'talk' : null;
+  }
+
+  #pause() { return 2500 + this.random() * 3000; }
+}
+const BLINK = 140;      // ms the eyes stay closed
+const SYLLABLE = 140;   // ms per mouth open / closed

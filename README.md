@@ -11,7 +11,7 @@
 ## الاختبار
 - اضغط كل زر من الأزرار الخمسة عشر، ولاحظ الانتقال.
 - اسحب بإصبعك لتدوير الشخصية، وقرّب بإصبعين.
-- بدّل الإضاءة والحركة من الأعلى.
+- بدّل الإضاءة والحركة والرمش من الأعلى، واضغط «جرّب الكلام».
 - الصدمة والمفاجأة مؤقتتان، ثم يعود الوجه السابق.
 - اختبار المنطق: `node --test tests/*.test.mjs`
 
@@ -25,10 +25,10 @@
 
 لإضافة وجه: ضع PNG شفافاً بمقاس 320×340 (منتصف ما بين العينين عند 160,140) في `assets/stickers/faces/` وأضف سطراً في `expressions.json`.
 
-لربط الذكاء الاصطناعي لاحقاً: `face.setMood('SMUG')` أو `face.react('SHOCKED')`.
+لربط الذكاء الاصطناعي لاحقاً: `face.setMood('SMUG')` أو `face.react('SHOCKED')`، وأثناء ظهور النص `face.talk(ms)`.
 
 ## الملفات الأصلية
-`assets/models/brain_character.glb` و`assets/stickers/source/face_sheet.png` نسختان غير معدلتين. ملفات `faces/` تُستخرج من اللوحة بالأمر `python3 tools/split_stickers.py`.
+`assets/models/brain_character.glb` و`assets/stickers/source/face_sheet.png` نسختان غير معدلتين. ملفات `faces/` تُستخرج من اللوحة بالأمر `python3 tools/split_stickers.py`. ملصقا `eyes_closed.png` و`mouth_talk.png` منسوخان من لوحتيك، وإطارات الرمش والكلام تُنتج بالأمر `python3 tools/make_animation_frames.py`.
 
 ## لم يُنفذ بعد
-الرمش وحركة الفم (تحتاج ملصقات)، الغرفة والشاشات، الذكاء الاصطناعي، الألعاب، ملف APK.
+الغرفة والشاشات، الذكاء الاصطناعي، الألعاب، ملف APK.

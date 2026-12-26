@@ -12,6 +12,8 @@
          font-family: system-ui, sans-serif; }
   header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 10px 16px; }
   h1 { font-size: 1.1rem; margin: 0; }
+  header div { display: flex; gap: 6px; }
+  header button { font-size: .75rem; white-space: nowrap; padding: 4px 7px; }
   #stage { flex: 1; min-height: 0; position: relative; touch-action: none; }
   #stage canvas { display: block; position: absolute; }
   #status { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; }
@@ -33,7 +35,7 @@
 <body>
   <header>
     <h1>تحدي عقل</h1>
-    <div><button id="light">إضاءة: عادية</button> <button id="motion">الحركة: تعمل</button></div>
+    <div><button id="talk">جرّب الكلام</button> <button id="blink">الرمش: يعمل</button> <button id="light">إضاءة: عادية</button> <button id="motion">الحركة: تعمل</button></div>
   </header>
   <main id="stage"><p id="status">جارٍ التحميل...</p></main>
   <nav id="faces" aria-label="تعابير الوجه"></nav>

@@ -1,7 +1,7 @@
 // Loads the stickers and shows exactly one of them on the face surface.
 // Change = old face fades out, texture is swapped, new face fades in.
 import * as THREE from 'three';
-import { ExpressionState } from './ExpressionState.js';
+import { ExpressionState, FaceAnimator } from './ExpressionState.js';
 
 const FADE_OUT = 90;   // ms
 const FADE_IN = 120;   // ms
@@ -11,11 +11,17 @@ export class FaceExpressionManager {
     const config = await (await fetch(configUrl)).json();
     const base = new URL(`${config.folder}/`, new URL(configUrl, location.href));
     const textures = new Map();
-    await Promise.all(Object.entries(config.expressions).map(async ([name, e]) => {
+    const root = new URL(configUrl, location.href);
+    const add = async (key, url) => {
       const image = new Image();
-      image.src = new URL(e.file, base);
+      image.src = url;
       await image.decode();
-      textures.set(name, withContactShadow(image));
+      textures.set(key, withContactShadow(image));
+    };
+    await Promise.all(Object.entries(config.expressions).flatMap(([name, e]) => {
+      const frames = e.blink === false ? ['talk'] : ['blink', 'talk', 'blink_talk'];
+      return [add(name, new URL(e.file, base)),
+        ...frames.map((f) => add(`${name}/${f}`, new URL(`${f}/${e.file}`, root)))];
     }));
     return new FaceExpressionManager(config, textures, geometry);
   }
@@ -30,25 +36,32 @@ export class FaceExpressionManager {
     this.mesh.renderOrder = 1;
     this.shown = config.default;
     this.listeners = [];
+    this.animator = new FaceAnimator();
     this.state = new ExpressionState(config, (name) => this.listeners.forEach((fn) => fn(name)));
   }
 
   setMood(name) { return this.state.setMood(name); }
   react(name, duration) { return this.state.react(name, duration); }
   reset() { this.state.reset(); }
+  talk(ms) { this.animator.talk(ms); }
+  stopTalking() { this.animator.stopTalking(); }
   onChange(fn) { this.listeners.push(fn); }
 
   update(dtMs) {
     const m = this.material;
+    const canBlink = this.config.expressions[this.shown].blink !== false;
+    const frame = this.animator.update(dtMs, canBlink);
     if (this.shown !== this.state.current) {
       m.opacity = Math.max(0, m.opacity - dtMs / FADE_OUT);
       if (m.opacity === 0) {
         this.shown = this.state.current;
-        m.map = this.textures.get(this.shown);
       }
     } else if (m.opacity < 1) {
       m.opacity = Math.min(1, m.opacity + dtMs / FADE_IN);
     }
+    // A face without this frame (laughing has no blink) keeps its open version.
+    const wanted = frame === 'blink_talk' && !canBlink ? 'talk' : frame;
+    m.map = this.textures.get(`${this.shown}/${wanted}`) ?? this.textures.get(this.shown);
   }
 }
 

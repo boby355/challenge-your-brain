@@ -4,7 +4,7 @@
   "expressions": {
     "NEUTRAL":   { "file": "neutral.png",   "label": "طبيعي",    "priority": 0 },
     "HAPPY":     { "file": "happy.png",     "label": "فرح",      "priority": 2 },
-    "LAUGHING":  { "file": "laughing.png",  "label": "ضحك",      "priority": 2 },
+    "LAUGHING":  { "file": "laughing.png",  "label": "ضحك",      "priority": 2, "blink": false },
     "ANGRY":     { "file": "angry.png",     "label": "غضب",      "priority": 3 },
     "SHOCKED":   { "file": "shocked.png",   "label": "صدمة",     "priority": 4, "duration": 1800 },
     "THINKING":  { "file": "thinking.png",  "label": "تفكير",    "priority": 1 },
