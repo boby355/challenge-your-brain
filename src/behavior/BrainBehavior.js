@@ -1,0 +1,172 @@
+// Decides how the Brain reacts: face, remark and movement. No rendering here.
+// Nothing is random: every change is caused by an event or by elapsed waiting time.
+//
+//   behavior.emit('player_mistake')   // games will call this later
+//   behavior.update(ms)               // call every frame
+import { LINES } from './lines.js';
+
+// A reaction is a short list of steps: [face, movement, how long in ms].
+// Higher priority interrupts lower; lower cannot interrupt higher.
+export const REACTIONS = {
+  arrive:             { priority: 3, steps: [['ARROGANT', 'proud', 4500]] },
+  player_return:      { priority: 3, steps: [['SURPRISED', 'hop', 1100], ['SMUG', 'lean', 3500]] },
+  tap:                { priority: 2, steps: [['SURPRISED', 'recoil', 900], ['SMUG', 'lean', 2600]] },
+  tap_repeated:       { priority: 3, steps: [['ANNOYED', 'shake', 3200]] },
+  tap_spam:           { priority: 4, steps: [['ANGRY', 'shake', 3600], ['ANNOYED', 'sag', 1500]] },
+  player_idle:        { priority: 1, steps: [['BORED', 'sag', 4500]], rest: 'BORED' },
+  player_idle_long:   { priority: 1, steps: [['CONFUSED', 'lean', 1800], ['BORED', 'sag', 4000]], rest: 'BORED' },
+
+  // Game events (stage of the first game onwards).
+  brain_turn:         { priority: 2, steps: [['THINKING', 'ponder', 2200]], quiet: true },
+  player_mistake:     { priority: 2, steps: [['LAUGHING', 'laugh', 2000], ['SMUG', 'lean', 2000]] },
+  missed_chance:      { priority: 2, steps: [['LAUGHING', 'laugh', 2600], ['ARROGANT', 'proud', 1500]] },
+  piece_or_card_lost: { priority: 2, steps: [['SMUG', 'lean', 3200]] },
+  player_good_move:   { priority: 3, steps: [['SHOCKED', 'recoil', 1200], ['ANNOYED', 'shake', 2600]] },
+  brain_win:          { priority: 5, steps: [['HAPPY', 'hop', 1600], ['ARROGANT', 'proud', 3600]] },
+  brain_win_streak:   { priority: 5, steps: [['LAUGHING', 'laugh', 2200], ['ARROGANT', 'proud', 3200]] },
+  player_win:         { priority: 5, steps: [['SHOCKED', 'recoil', 1500], ['SAD', 'sag', 2800]] },
+  player_win_streak:  { priority: 5, steps: [['HOPEFUL', 'lean', 2200], ['SURRENDER', 'sag', 3000]] },
+  draw:               { priority: 4, steps: [['CONFUSED', 'shake', 1800], ['SMUG', 'lean', 2000]] },
+};
+
+export const TIMING = {
+  reactionDelay: 250,   // a short beat before reacting, so it reads as a reaction
+  idle: 22000,
+  idleLong: 50000,
+  away: 5000,           // shorter absences are ignored
+  tapWindow: 2500,      // taps closer than this count together
+  minGap: 500,          // at most two face changes a second
+};
+
+export class BrainBehavior {
+  // hooks: face(name), say(text, ms), move(name), rest()
+  constructor(hooks) {
+    this.hooks = hooks;
+    this.used = {};
+    this.current = null;     // { event, priority, steps, index, left, rest }
+    this.pending = null;
+    this.mood = 'NEUTRAL';
+    this.quiet = 0;          // ms since the player last did something
+    this.idleStage = 0;
+    this.taps = 0;
+    this.sinceTap = Infinity;
+    this.wins = { brain: 0, player: 0 };   // consecutive wins
+    this.sinceFace = Infinity;
+  }
+
+  emit(event, data = {}) {
+    if (event === 'tap') return this.#tap();
+    event = this.#streak(event);
+    return this.#start(event, data);
+  }
+
+  // Any input from the player: they are not idle any more.
+  activity() {
+    this.quiet = 0;
+    if (this.idleStage) {
+      this.idleStage = 0;
+      this.mood = 'NEUTRAL';
+      if (!this.current) this.#face(this.mood);
+    }
+  }
+
+  playerAway(ms) {
+    this.activity();
+    // Whatever was playing when they left is stale by now.
+    if (ms < TIMING.away) return;
+    this.current = this.pending = null;
+    this.emit('player_return', { seconds: Math.round(ms / 1000) });
+  }
+
+  update(dt) {
+    this.sinceTap += dt;
+    this.sinceFace += dt;
+    this.quiet += dt;
+
+    if (this.pending && (this.pending.wait -= dt) <= 0 && this.sinceFace >= TIMING.minGap) {
+      this.current = this.pending;
+      this.pending = null;
+      this.#step(true);
+    } else if (this.current && (this.current.left -= dt) <= 0) {
+      this.current.index++;
+      if (this.current.index < this.current.steps.length) this.#step(false);
+      else {
+        this.mood = this.current.rest;
+        this.current = null;
+        this.#face(this.mood);
+      }
+    }
+
+    // Two idle remarks at most, then the Brain waits silently.
+    if (this.idleStage === 0 && this.quiet >= TIMING.idle) this.#idle('player_idle', 1);
+    else if (this.idleStage === 1 && this.quiet >= TIMING.idleLong) this.#idle('player_idle_long', 2);
+  }
+
+  #idle(event, stage) {
+    if (this.current || this.pending) return;
+    this.idleStage = stage;
+    this.#start(event, { seconds: Math.round(this.quiet / 1000) });
+  }
+
+  #tap() {
+    this.taps = this.sinceTap < TIMING.tapWindow ? this.taps + 1 : 1;
+    this.sinceTap = 0;
+    this.activity();
+    const event = this.taps >= 6 ? 'tap_spam' : this.taps >= 3 ? 'tap_repeated' : 'tap';
+    // Speak when the level changes, not on every single tap.
+    const busy = this.current?.event ?? this.pending?.event;
+    if (busy === event) return false;
+    return this.#start(event, { count: this.taps });
+  }
+
+  #streak(event) {
+    if (event === 'brain_win' || event === 'brain_win_streak') {
+      this.wins = { brain: this.wins.brain + 1, player: 0 };
+      return this.wins.brain >= 2 ? 'brain_win_streak' : 'brain_win';
+    }
+    if (event === 'player_win' || event === 'player_win_streak') {
+      this.wins = { player: this.wins.player + 1, brain: 0 };
+      return this.wins.player >= 2 ? 'player_win_streak' : 'player_win';
+    }
+    if (event === 'draw') this.wins = { brain: 0, player: 0 };
+    return event;
+  }
+
+  #start(event, data) {
+    const reaction = REACTIONS[event];
+    if (!reaction) return false;
+    const busy = this.pending ?? this.current;
+    if (busy && reaction.priority < busy.priority) return false;
+    this.current = null;     // cancels the older reaction, including its later steps
+    this.pending = {
+      event, priority: reaction.priority, steps: reaction.steps, index: 0,
+      rest: reaction.rest ?? 'NEUTRAL', wait: TIMING.reactionDelay,
+      data: { streak: Math.max(this.wins.brain, this.wins.player), ...data },
+      quiet: reaction.quiet,
+    };
+    return true;
+  }
+
+  #step(first) {
+    const [face, move, duration] = this.current.steps[this.current.index];
+    this.current.left = duration;
+    this.#face(face);
+    this.hooks.move(move);
+    if (first && !this.current.quiet) this.#say(this.current.event, this.current.data);
+  }
+
+  #say(event, data) {
+    const bank = LINES[event];
+    if (!bank) return;
+    const n = this.used[event] ?? 0;
+    this.used[event] = n + 1;
+    const text = bank[n % bank.length].replace(/\{(\w+)\}/g, (_, key) => data[key] ?? '');
+    const speakMs = Math.min(8000, Math.max(600, text.length * 45));
+    this.hooks.say(text, speakMs);
+  }
+
+  #face(name) {
+    this.sinceFace = 0;
+    this.hooks.face(name);
+  }
+}
