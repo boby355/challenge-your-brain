@@ -12,13 +12,13 @@
          font-family: system-ui, sans-serif; }
   header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 10px 16px; }
   h1 { font-size: 1.1rem; margin: 0; }
-  header div { display: flex; gap: 6px; }
+  header div { display: flex; flex-wrap: wrap; gap: 6px; }
   header button { font-size: .75rem; white-space: nowrap; padding: 4px 7px; }
   #stage { flex: 1; min-height: 0; position: relative; touch-action: none; }
   #stage canvas { display: block; position: absolute; }
   #status { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; }
   #status[hidden] { display: none; }
-  #faces { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
+  #faces { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
   button { font: inherit; font-size: .85rem; min-height: 40px; padding: 4px 6px; color: #fff;
            background: #ffffff18; border: 1px solid #ffffff30; border-radius: 10px; }
   button[aria-pressed="true"] { background: #e0567a; border-color: #ff9ab5; }
