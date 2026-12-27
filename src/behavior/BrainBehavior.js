@@ -16,6 +16,10 @@ export const REACTIONS = {
   player_idle:        { priority: 1, steps: [['BORED', 'sag', 4500]], rest: 'BORED' },
   player_idle_long:   { priority: 1, steps: [['CONFUSED', 'lean', 1800], ['BORED', 'sag', 4000]], rest: 'BORED' },
 
+  // The player asks for a game.
+  games_open:         { priority: 2, steps: [['SMUG', 'lean', 3000]] },
+  game_unavailable:   { priority: 2, steps: [['ARROGANT', 'proud', 3200]] },
+
   // Game events (stage of the first game onwards).
   brain_turn:         { priority: 2, steps: [['THINKING', 'ponder', 2200]], quiet: true },
   player_mistake:     { priority: 2, steps: [['LAUGHING', 'laugh', 2000], ['SMUG', 'lean', 2000]] },

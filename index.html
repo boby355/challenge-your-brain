@@ -7,30 +7,80 @@
 <link rel="icon" href="data:,">
 <style>
   * { box-sizing: border-box; }
+  :root { --safe-l: env(safe-area-inset-left); --safe-r: env(safe-area-inset-right);
+          --safe-t: env(safe-area-inset-top); --safe-b: env(safe-area-inset-bottom);
+          /* Distance from the middle of the screen to the Brain's side (fixed camera). */
+          --brain: 23dvh; }
   body { margin: 0; height: 100dvh; overflow: hidden; background: #9edcf7; color: #06354a; font-family: system-ui, sans-serif; }
   #stage { position: fixed; inset: 0; }
   #stage canvas { display: block; touch-action: none; }
   #status { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; }
   [hidden] { display: none !important; }
-  header { position: fixed; inset: 0 0 auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
-           justify-content: space-between; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; pointer-events: none; }
-  h1 { margin: 0; font-size: 1.5rem; }
-  #bubble { position: fixed; left: 12px; right: 12px; bottom: calc(100% - var(--head, 30%)); margin: 0 auto; max-width: 440px;
-            padding: 10px 14px; background: #fffffff2; border: 2px solid #35b7cc; border-radius: 16px; line-height: 1.6;
-            font-size: clamp(.9rem, 4vw, 1.05rem); text-align: center; touch-action: manipulation; }
+  h1 { position: fixed; top: calc(6px + var(--safe-t)); left: 0; right: 0; margin: 0; text-align: center; font-size: clamp(1rem, 5dvh, 1.5rem); pointer-events: none; }
+  button { font: inherit; font-weight: 700; color: inherit; min-height: 44px; padding: 6px 10px; border: 2px solid #35b7cc; border-radius: 12px;
+           background: #fff; cursor: pointer; touch-action: manipulation; transition: transform .1s; }
+  button:active { transform: scale(.95); }
+  button:focus-visible { outline: 3px solid #06354a; outline-offset: 2px; }
+
+  /* Speech bubble: beside the Brain, on the left. */
+  #bubble { position: fixed; top: max(16dvh, calc(8px + var(--safe-t))); right: calc(50% + var(--brain) + 10px);
+            width: min(320px, calc(50% - var(--brain) - 20px - var(--safe-l))); padding: 10px 12px; background: #fffffff2;
+            border: 2px solid #35b7cc; border-radius: 16px; line-height: 1.6; font-size: clamp(.85rem, 4dvh, 1.1rem);
+            text-align: center; touch-action: manipulation; }
+  #bubble::after { content: ''; position: absolute; top: 24px; right: -8px; width: 12px; height: 12px; background: #fff;
+                   border-top: 2px solid #35b7cc; border-right: 2px solid #35b7cc; transform: rotate(45deg); }
   .ghost { visibility: hidden; }
-  @media (orientation: landscape) and (max-height: 520px) {
-    #bubble { left: auto; right: 12px; bottom: auto; top: 56px; width: 29%; font-size: .9rem; }
-  }
+
+  /* Cards: beside the Brain, on the right. */
+  .card { position: fixed; top: 50%; left: calc(50% + var(--brain) + 10px); width: min(300px, calc(50% - var(--brain) - 20px - var(--safe-r)));
+          max-height: calc(100dvh - 16px); overflow-y: auto; transform: translateY(-50%); display: grid; gap: 8px; padding: 10px;
+          background: #eefbfff2; border: 2px solid #35b7cc; border-radius: 18px; animation: card-in .18s ease-out; }
+  .card h2 { margin: 0; font-size: 1rem; text-align: center; }
+  .primary { background: #35b7cc; min-height: 52px; font-size: 1.1rem; }
+  #game-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #game-list button { min-height: 48px; line-height: 1.25; }
+  .game small { display: block; font-weight: 400; font-size: .72rem; opacity: .75; }
+  @keyframes card-in { from { opacity: 0; transform: translate(16px, -50%); } }
+
+  #hint { position: fixed; bottom: calc(8px + var(--safe-b)); left: 50%; transform: translateX(-50%); margin: 0; padding: 4px 12px;
+          white-space: nowrap; background: #ffffffc9; border-radius: 99px; font-size: .85rem; pointer-events: none; }
+  #full { position: fixed; bottom: calc(8px + var(--safe-b)); left: calc(8px + var(--safe-l)); font-size: .8rem; }
+  #rotate { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 14px; padding: 24px; background: #9edcf7; text-align: center; }
+  #rotate strong { font-size: 1.35rem; }
+  #rotate .phone { width: 56px; height: 96px; border: 4px solid #06354a; border-radius: 12px; animation: turn 2.4s ease-in-out infinite; }
+  @keyframes turn { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+  #notice { position: fixed; z-index: 30; left: 50%; bottom: calc(60px + var(--safe-b)); transform: translateX(-50%); width: max-content;
+            max-width: 90%; margin: 0; padding: 8px 14px; background: #06354a; color: #fff; border-radius: 12px; font-size: .85rem; }
+  @media (prefers-reduced-motion: reduce) { .card, #rotate .phone { animation: none; } button { transition: none; } }
 </style>
 <script type="importmap">
 { "imports": { "three": "./vendor/three/build/three.module.js", "three/addons/": "./vendor/three/addons/" } }
 </script>
 </head>
 <body>
-  <main id="stage"><p id="status">جارٍ التحميل...</p></main>
-  <header><h1>تحدي عقل</h1></header>
-  <div id="bubble" role="status" aria-live="polite" hidden></div>
+  <main id="stage" data-game><p id="status">جارٍ التحميل...</p></main>
+  <h1>تحدي عقل</h1>
+  <div data-game>
+    <div id="bubble" role="status" aria-live="polite" hidden></div>
+    <p id="hint" hidden>المس العقل أو الطاولة</p>
+    <section id="card-brain" class="card" aria-label="العقل" hidden>
+      <button type="button" id="challenge" class="primary">تحدّاني</button>
+      <button type="button" data-close>إغلاق</button>
+    </section>
+    <section id="card-games" class="card" aria-labelledby="games-title" hidden>
+      <h2 id="games-title">اختر لعبة</h2>
+      <div id="game-list"><button type="button" data-close>رجوع</button></div>
+    </section>
+    <button type="button" id="full" data-fullscreen hidden>ملء الشاشة</button>
+  </div>
+  <div id="rotate" role="alert" hidden>
+    <div class="phone" aria-hidden="true"></div>
+    <strong>اقلب هاتفك أفقياً للعب</strong>
+    <span>فعّل «التدوير التلقائي» إن لم تنقلب الشاشة.</span>
+    <button type="button" data-fullscreen hidden>ملء الشاشة</button>
+  </div>
+  <p id="notice" role="status" hidden></p>
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>

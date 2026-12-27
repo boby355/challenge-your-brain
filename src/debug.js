@@ -2,16 +2,33 @@
 const EVENTS = ['arrive', 'tap', 'player_idle', 'player_idle_long', 'player_return', 'brain_turn',
   'player_mistake', 'missed_chance', 'piece_or_card_lost', 'player_good_move', 'brain_win', 'player_win', 'draw'];
 
-export function openDebug({ face, behavior, bubble, motion, lights, game }) {
+export function openDebug({ face, behavior, bubble, motion, lights, renderer, game }) {
   window.game = game;                         // for testing from the console
   document.head.insertAdjacentHTML('beforeend', `<style>
-    #debug { position: fixed; inset: auto 0 0; max-height: 38dvh; overflow-y: auto; padding: 8px; background: #ffffffe8; direction: ltr; }
+    #debug { position: fixed; inset: auto 0 0; z-index: 10; max-height: 38dvh; overflow-y: auto; padding: 8px; background: #ffffffe8; direction: ltr; }
+    #debug output { display: block; font-size: .8rem; font-weight: 700; }
     #debug div { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
     #debug button { font-size: .7rem; min-height: 44px; }
   </style>`);
   const panel = document.createElement('section');
   panel.id = 'debug';
   document.body.append(panel);
+
+  // Frame readout for measuring on a real phone.
+  const meter = panel.appendChild(document.createElement('output'));
+  let frames = 0, last = performance.now();
+  const count = () => {
+    frames++;
+    const now = performance.now();
+    if (now - last >= 1000) {
+      const { calls, triangles } = renderer.info.render;
+      meter.textContent = `${Math.round(frames * 1000 / (now - last))} fps, ${calls} draw calls, ${triangles} triangles, pixel ratio ${renderer.getPixelRatio()}`;
+      frames = 0;
+      last = now;
+    }
+    requestAnimationFrame(count);
+  };
+  count();
 
   const group = (title, items) => {
     panel.insertAdjacentHTML('beforeend', `<small>${title}</small>`);

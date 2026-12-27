@@ -7,6 +7,8 @@ import { createSeatedCamera } from './seatedCamera.js';
 import { BrainBehavior } from './behavior/BrainBehavior.js';
 import { BrainMotion } from './brainMotion.js';
 import { SpeechBubble } from './speechBubble.js';
+import { setupCards } from './cards.js';
+import { setupDisplay } from './display.js';
 
 // Where the face sits on the brain (model units). Adjust here if needed.
 const FACE = { width: 0.6, height: 0.6 * 340 / 320, centerX: 0, centerY: 0.168 };
@@ -15,6 +17,8 @@ const BRAIN = { scale: 0.74, z: -0.62, halfHeight: 0.4853 };
 
 const stage = document.getElementById('stage');
 const status = document.getElementById('status');
+// Rotate screen and full screen button work from the start, even while loading.
+const display = setupDisplay();
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 stage.append(renderer.domElement);
@@ -64,21 +68,16 @@ try {
   scene.add(brainShadow, tableShadow);
 
   const camera = createSeatedCamera();
-  const bubbleElement = document.getElementById('bubble');
   const resize = () => {
     renderer.setSize(stage.clientWidth, stage.clientHeight);
     camera.userData.resize(stage.clientWidth, stage.clientHeight);
-    // The bubble ends just above the Brain's head, so it never covers the face.
-    camera.updateMatrixWorld();
-    const head = new THREE.Vector3(0, feet * 2 + 0.06, BRAIN.z).project(camera);
-    document.documentElement.style.setProperty('--head', `${((1 - head.y) / 2) * stage.clientHeight}px`);
   };
   new ResizeObserver(resize).observe(stage);
   resize();
 
   const motion = new BrainMotion();
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) motion.scale = 0.25;
-  const bubble = new SpeechBubble(bubbleElement, {
+  const bubble = new SpeechBubble(document.getElementById('bubble'), {
     onStart: (ms) => face.talk(ms),
     onFull: () => face.stopTalking(),
   });
@@ -88,18 +87,34 @@ try {
     move: (name) => motion.play(name),
   });
 
-  // Tapping the Brain gets a reaction. It cannot be dragged, turned or moved.
+  const cards = setupCards({ behavior });
+  // The table top, as a target only: it is part of the room mesh.
+  const tableTop = new THREE.Mesh(new THREE.BoxGeometry(TABLE.halfWidth * 2, 0.08, TABLE.halfLength * 2));
+  tableTop.position.y = -0.04;
+  tableTop.updateMatrixWorld();
+
+  // Tapping the Brain or the table. Neither can be dragged, turned or moved.
   const ray = new THREE.Raycaster();
   let press = null;
   addEventListener('pointerdown', () => behavior.activity());
   addEventListener('keydown', () => behavior.activity());
-  renderer.domElement.addEventListener('pointerdown', (e) => { press = { x: e.clientX, y: e.clientY }; });
-  renderer.domElement.addEventListener('pointerup', (e) => {
-    if (!press || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 12) return;
+  renderer.domElement.addEventListener('pointerdown', (e) => {
+    press = e.isPrimary ? { x: e.clientX, y: e.clientY, moved: false } : null;
+  });
+  renderer.domElement.addEventListener('pointermove', (e) => {
+    if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 12) press.moved = true;
+  });
+  // 'click' rather than 'pointerup', so the same tap cannot also press a card that just appeared.
+  renderer.domElement.addEventListener('click', (e) => {
+    if (!press || press.moved) return;
     const r = renderer.domElement.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1,
       1 - ((e.clientY - r.top) / r.height) * 2), camera);
-    if (ray.intersectObject(brain, true).length) behavior.emit('tap');
+    if (ray.intersectObject(brain, true).length) {
+      behavior.emit('tap');
+      cards.openBrain();
+    } else if (ray.intersectObject(tableTop).length) cards.openGames();
+    else cards.close();
   });
 
   let hiddenAt = 0;
@@ -116,14 +131,19 @@ try {
       face.material.color.set(L.face);
     } };
     const { openDebug } = await import('./debug.js');
-    openDebug({ face, behavior, bubble, motion, lights, game: { face, behavior, camera, brain, character, motion } });
+    openDebug({ face, behavior, bubble, motion, lights, renderer, game: { face, behavior, camera, brain, character, motion, cards } });
   }
 
   const clock = new THREE.Timer();
   clock.connect(document);            // no time jump after switching apps
-  behavior.emit('arrive');
+  let arrived = false;
   renderer.setAnimationLoop(() => {
     clock.update();
+    if (display.paused) return;          // behind the rotate screen nothing happens
+    if (!arrived) {
+      arrived = true;
+      behavior.emit('arrive');           // greet only once the player can see it
+    }
     const ms = Math.min(clock.getDelta(), 0.5) * 1000;   // waiting time stays honest on slow phones
     behavior.update(ms);
     bubble.update(ms);
@@ -135,6 +155,7 @@ try {
     brain.scale.set(2 - pose.sy, pose.sy, 2 - pose.sy);
     renderer.render(scene, camera);
   });
+  document.getElementById('hint').hidden = false;
   status.hidden = true;
 } catch (error) {
   console.error(error);
