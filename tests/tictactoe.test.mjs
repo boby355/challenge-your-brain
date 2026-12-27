@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newBoard, empties, result, play, winningMoves, LINES3 } from '../src/games/tictactoe/rules.js';
 import { Opponent, value } from '../src/games/tictactoe/opponent.js';
-import { judge } from '../src/games/tictactoe/judge.js';
+import { judge, judgeBrain } from '../src/games/tictactoe/judge.js';
 import { Match, AFTER_REMARK } from '../src/games/tictactoe/match.js';
 
 const board = (s) => [...s].map((c) => (c === '-' ? null : c));
@@ -43,9 +43,15 @@ test('judging only states what is true', () => {
   assert.equal(judge(board('XX-OO----'), 8), 'missed_chance');
   assert.equal(judge(board('XX-OO----'), 2), null);               // that move wins
   assert.equal(judge(board('OO--X----'), 8), 'player_mistake');    // should have blocked at 2
-  assert.equal(judge(board('OO--X----'), 2), 'player_good_move');  // blocked
+  assert.equal(judge(board('OO--X----'), 2), 'player_block');
   assert.equal(judge(newBoard(), 4), null);
   assert.equal(judge(board('OO-OXX---'), 7), null);                // two threats: nothing could prevent it
+});
+
+test("the Brain's remarks about his own move are true", () => {
+  assert.equal(judgeBrain(board('XX--O----'), 2), 'brain_block');
+  assert.equal(judgeBrain(board('O-X-X---O'), 6), 'brain_fork');   // two lines, and X cannot win first
+  assert.equal(judgeBrain(newBoard(), 4), null);
 });
 
 // Simulated players. Their dice are seeded, so the numbers can be repeated.

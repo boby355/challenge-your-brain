@@ -139,12 +139,33 @@ test('leaving during an angry reaction still gets a welcome back', () => {
   assert.equal(log.faces[0], 'SURPRISED');
 });
 
-test('plenty of variety: no duplicate lines, several for every common event', () => {
-  const all = Object.values(LINES).flat();
-  assert.equal(new Set(all).size, all.length);
-  for (const e of ['arrive', 'games_open', 'game_unavailable', 'player_idle', 'player_idle_long',
-    'player_return', 'tap', 'tap_repeated', 'tap_spam', 'match_start', 'player_mistake', 'missed_chance',
-    'player_good_move', 'brain_win', 'brain_win_streak', 'player_win', 'player_win_streak', 'draw']) assert.ok(LINES[e].length >= 6, e);
+const HOME = ['arrive', 'games_open', 'game_unavailable', 'player_idle', 'player_idle_long',
+  'player_return', 'tap', 'tap_repeated', 'tap_spam'];
+const MATCH = ['match_start', 'turn_idle', 'player_block', 'player_good_move', 'player_mistake', 'missed_chance',
+  'brain_block', 'brain_fork', 'brain_win', 'brain_win_streak', 'player_win', 'player_win_streak', 'draw'];
+
+test('variety at home; short remarks and silent moments in a match', () => {
+  for (const e of HOME) assert.ok(LINES[e].length >= 6 && new Set(LINES[e]).size === LINES[e].length, e);
+  for (const e of MATCH) {
+    assert.ok(LINES[e].includes(null), `${e} is sometimes silent`);
+    for (const line of LINES[e].filter(Boolean)) assert.ok(line.length <= 32 || e === 'brain_fork', `${e}: ${line}`);
+  }
+});
+
+test('in a match: silent turns clear the old remark, taps get no speech, one nudge on your turn', () => {
+  const said = [];
+  let hushed = 0;
+  const b = new BrainBehavior({ face() {}, move() {}, say: (t) => said.push(t), hush: () => hushed++ });
+  const run = (ms) => { for (let t = 0; t < ms; t += 50) b.update(50); };
+  b.context = 'turn';
+  b.emit('tap'); run(5000);
+  assert.deepEqual(said, []);
+  assert.equal(hushed, 1);
+  run(60000);
+  assert.deepEqual(said, [LINES.turn_idle[0]]);
+  b.context = 'match';
+  b.activity(); said.length = 0; run(60000);
+  assert.deepEqual(said, []);
 });
 
 test('a new visit continues with lines not yet said', () => {

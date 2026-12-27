@@ -1,7 +1,7 @@
 // The flow of a match: whose turn, the Brain's thinking pause, the score.
 // Time only passes through update(), so a paused game really waits.
 import { newBoard, play, result } from './rules.js';
-import { judge } from './judge.js';
+import { judge, judgeBrain } from './judge.js';
 import { Opponent } from './opponent.js';
 
 export const THINK = 1100;          // ms
@@ -56,9 +56,12 @@ export class Match {
   update(dt) {
     if (this.phase !== 'brain' || (this.wait -= dt) > 0) return;
     const cell = this.opponent.choose(this.board);
+    const judged = judgeBrain(this.board, cell);
     this.board = play(this.board, cell, 'O');
-    if (!this.#finish()) this.phase = 'player';
-    this.hooks.changed(this, cell);
+    const over = this.#finish();
+    if (!over) this.phase = 'player';
+    this.hooks.changed(this, cell);       // first, so the Brain knows whose turn it is
+    if (!over && judged) this.hooks.emit(judged);
   }
 
   #finish() {

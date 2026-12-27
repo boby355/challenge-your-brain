@@ -27,6 +27,10 @@ export const REACTIONS = {
   missed_chance:      { priority: 3, steps: [['LAUGHING', 'laugh', 2600], ['ARROGANT', 'proud', 1500]] },
   piece_or_card_lost: { priority: 2, steps: [['SMUG', 'lean', 3200]] },
   player_good_move:   { priority: 3, steps: [['SHOCKED', 'recoil', 1200], ['ANNOYED', 'shake', 2600]] },
+  player_block:       { priority: 3, steps: [['SURPRISED', 'recoil', 900], ['ANNOYED', 'lean', 1600]] },
+  brain_block:        { priority: 3, steps: [['SMUG', 'lean', 2200]] },
+  brain_fork:         { priority: 3, steps: [['ARROGANT', 'proud', 2600]] },
+  turn_idle:          { priority: 1, steps: [['BORED', 'sag', 3500]], rest: 'BORED' },
   brain_win:          { priority: 5, steps: [['HAPPY', 'hop', 1600], ['ARROGANT', 'proud', 3600]] },
   brain_win_streak:   { priority: 5, steps: [['LAUGHING', 'laugh', 2200], ['ARROGANT', 'proud', 3200]] },
   player_win:         { priority: 5, steps: [['SHOCKED', 'recoil', 1500], ['SAD', 'sag', 2800]] },
@@ -38,6 +42,7 @@ export const TIMING = {
   reactionDelay: 250,   // a short beat before reacting, so it reads as a reaction
   idle: 22000,
   idleLong: 50000,
+  turnIdle: 14000,      // a turn of Tic-Tac-Toe needs less patience
   away: 5000,           // shorter absences are ignored
   tapWindow: 2500,      // taps closer than this count together
   minGap: 500,          // at most two face changes a second
@@ -58,6 +63,8 @@ export class BrainBehavior {
     this.sinceTap = Infinity;
     this.wins = { brain: 0, player: 0 };   // consecutive wins
     this.sinceFace = Infinity;
+    this.context = 'home';   // 'home', 'turn' (your move in a match) or 'match'
+    this.lastSaid = null;
   }
 
   emit(event, data = {}) {
@@ -111,8 +118,12 @@ export class BrainBehavior {
       }
     }
 
+    // In a match: one nudge on your turn, nothing otherwise.
+    if (this.context !== 'home') {
+      if (this.context === 'turn' && this.idleStage === 0 && this.quiet >= TIMING.turnIdle) this.#idle('turn_idle', 2);
+    }
     // Two idle remarks at most, then the Brain waits silently.
-    if (this.idleStage === 0 && this.quiet >= TIMING.idle) this.#idle('player_idle', 1);
+    else if (this.idleStage === 0 && this.quiet >= TIMING.idle) this.#idle('player_idle', 1);
     else if (this.idleStage === 1 && this.quiet >= TIMING.idleLong) this.#idle('player_idle_long', 2);
   }
 
@@ -156,7 +167,8 @@ export class BrainBehavior {
       event, priority: reaction.priority, steps: reaction.steps, index: 0,
       rest: reaction.rest ?? 'NEUTRAL', wait: TIMING.reactionDelay,
       data: { streak: Math.max(this.wins.brain, this.wins.player), ...data },
-      quiet: reaction.quiet,
+      // Tapping him during a match gets a face, not a speech.
+      quiet: reaction.quiet || (this.context !== 'home' && event.startsWith('tap')),
     };
     return true;
   }
@@ -166,7 +178,9 @@ export class BrainBehavior {
     this.current.left = duration;
     this.#face(face);
     this.hooks.move(move);
-    if (first && !this.current.quiet) this.#say(this.current.event, this.current.data);
+    const said = first && !this.current.quiet && this.#say(this.current.event, this.current.data);
+    // A silent reaction in a match removes the previous remark: it may no longer fit the board.
+    if (first && !said && this.context !== 'home') this.hooks.hush?.();
   }
 
   #say(event, data) {
@@ -175,9 +189,13 @@ export class BrainBehavior {
     const n = this.used[event] ?? 0;
     this.used[event] = n + 1;
     this.hooks.remember?.(this.used);
-    const text = bank[n % bank.length].replace(/\{(\w+)\}/g, (_, key) => data[key] ?? '');
+    const line = bank[n % bank.length];
+    if (!line || (this.context !== 'home' && line === this.lastSaid)) return false;
+    this.lastSaid = line;
+    const text = line.replace(/\{(\w+)\}/g, (_, key) => data[key] ?? '');
     const speakMs = Math.min(8000, Math.max(600, text.length * 45));
     this.hooks.say(text, speakMs);
+    return true;
   }
 
   #face(name) {
