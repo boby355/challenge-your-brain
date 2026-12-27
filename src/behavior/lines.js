@@ -79,22 +79,22 @@ export const LINES = {
     'أأنت تلعب معي أم تعجن؟',
     'حرّاس! آه، لا حرّاس لديّ. إذن توقّف من تلقاء نفسك!',
   ],
-  // ---- During a match: short and plain. Each is sent only when the board really
-  // is in that situation. `null` means he reacts with his face and says nothing.
+  // ---- During a match: one fixed line for each important moment, said every time
+  // that moment happens. `null` means he reacts with his face and says nothing.
   match_start: [null],
-  turn_idle: [null],                                      // waiting gets a face only
-  player_block: ['كنت أظن أنك لن تلاحظ ذلك!', null, null],   // you blocked his line
+  turn_idle: [null],
   player_good_move: [null],
-  player_mistake: ['أعتقد أنك ترى ما سيحدث الآن!', null],   // he can win on this move
+  player_mistake: [null],                                // his threat was already announced
   missed_chance: [null],
-  brain_threat: ['لن تلعب؟ ليس لديك خيار!', null],         // he can win next turn unless you answer
-  brain_block: ['لم يكن لي خيار.', null, null],            // he had to block you
-  brain_fork: ['أعتقد أنك ترى ما سيحدث الآن!', null],      // you cannot block both
-  brain_win: ['ألم أقل لك؟ ليس لديك خيار!', null],          // only after he has won
-  brain_win_streak: [null, 'ألم أقل لك؟ ليس لديك خيار!'],
-  player_win: ['حسناً… هذه لك.', null],
-  player_win_streak: ['حسناً… هذه لك.', null],
-  draw: [null, 'تعادل. لا بأس.'],
+  player_block: ['كنت أظن أنك لن تلاحظ ذلك!'],           // you blocked his winning line
+  brain_block: ['لم يكن لي خيار.'],                       // he had to block you
+  brain_threat: ['أعتقد أنك ترى ما سيحدث الآن!'],         // he can win next turn unless you block
+  brain_fork: ['لن تلعب؟ ليس لديك خيار!'],                // two winning lines: you cannot stop it
+  brain_win: ['ألم أقل لك؟ ليس لديك خيار!'],              // only after he has won
+  brain_win_streak: ['ألم أقل لك؟ ليس لديك خيار!'],
+  player_win: ['حسناً… هذه لك.'],
+  player_win_streak: ['حسناً… هذه لك.'],
+  draw: ['تعادل. لا بأس.'],
   piece_or_card_lost: [
     'يا للأسف! غادرتنا قبل أن تتعرّف إلى بقية أرجاء الطاولة.',
     'ودّعها سريعاً؛ فقد اختفت أسرع من راتبٍ في أول الشهر!',

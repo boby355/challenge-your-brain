@@ -96,7 +96,6 @@ try {
     face: (name) => { face.reset(); face.setMood(name); document.body.dataset.face = name; },
     say: (text, ms) => bubble.say(text, ms),
     move: (name) => motion.play(name),
-    hush: () => bubble.hide(),
   }, said);
 
   // Tic-Tac-Toe. The match decides; the view, the panel and the Brain follow.

@@ -65,7 +65,6 @@ export class BrainBehavior {
     this.wins = { brain: 0, player: 0 };   // consecutive wins
     this.sinceFace = Infinity;
     this.context = 'home';   // 'home', 'turn' (your move in a match) or 'match'
-    this.lastSaid = null;
   }
 
   emit(event, data = {}) {
@@ -161,15 +160,18 @@ export class BrainBehavior {
   #start(event, data) {
     const reaction = REACTIONS[event];
     if (!reaction) return false;
+    // In a match the board comes first: tapping him never holds back a remark about it.
+    const tapped = this.context !== 'home' && event.startsWith('tap');
+    const priority = tapped ? 1 : reaction.priority;
     const busy = this.pending ?? this.current;
-    if (busy && reaction.priority < busy.priority) return false;
+    if (busy && priority < busy.priority) return false;
     this.current = null;     // cancels the older reaction, including its later steps
     this.pending = {
-      event, priority: reaction.priority, steps: reaction.steps, index: 0,
+      event, priority, steps: reaction.steps, index: 0,
       rest: reaction.rest ?? 'NEUTRAL', wait: TIMING.reactionDelay,
       data: { streak: Math.max(this.wins.brain, this.wins.player), ...data },
       // Tapping him during a match gets a face, not a speech.
-      quiet: reaction.quiet || (this.context !== 'home' && event.startsWith('tap')),
+      quiet: reaction.quiet || tapped,
     };
     return true;
   }
@@ -179,9 +181,8 @@ export class BrainBehavior {
     this.current.left = duration;
     this.#face(face);
     this.hooks.move(move);
-    const said = first && !this.current.quiet && this.#say(this.current.event, this.current.data);
-    // A silent reaction in a match removes the previous remark: it may no longer fit the board.
-    if (first && !said && this.context !== 'home') this.hooks.hush?.();
+    // A remark stays up long enough to be read, even if you move meanwhile.
+    if (first && !this.current.quiet) this.#say(this.current.event, this.current.data);
   }
 
   #say(event, data) {
@@ -191,12 +192,11 @@ export class BrainBehavior {
     this.used[event] = n + 1;
     this.hooks.remember?.(this.used);
     const line = bank[n % bank.length];
-    if (!line || (this.context !== 'home' && line === this.lastSaid)) return false;
-    this.lastSaid = line;
+    if (!line) return;
     const text = line.replace(/\{(\w+)\}/g, (_, key) => data[key] ?? '');
-    const speakMs = Math.min(8000, Math.max(600, text.length * 45));
+    // Match remarks appear faster, so they are readable before your next move replaces them.
+    const speakMs = Math.min(8000, Math.max(500, text.length * (this.context === 'home' ? 45 : 20)));
     this.hooks.say(text, speakMs);
-    return true;
   }
 
   #face(name) {

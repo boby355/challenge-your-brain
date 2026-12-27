@@ -101,7 +101,7 @@ test('winning streaks change the reaction', () => {
 
 test('lines do not repeat until all were used', () => {
   const { b, log, run } = setup();
-  for (let i = 0; i < 2; i++) { b.emit('player_mistake'); run(8000); }
+  for (let i = 0; i < 2; i++) { b.emit('arrive'); run(8000); }
   assert.notEqual(log.lines[0], log.lines[1]);
 });
 
@@ -139,33 +139,25 @@ test('leaving during an angry reaction still gets a welcome back', () => {
   assert.equal(log.faces[0], 'SURPRISED');
 });
 
+
 const HOME = ['arrive', 'games_open', 'game_unavailable', 'player_idle', 'player_idle_long',
   'player_return', 'tap', 'tap_repeated', 'tap_spam'];
-const MATCH = ['match_start', 'turn_idle', 'player_block', 'player_good_move', 'player_mistake', 'missed_chance',
-  'brain_block', 'brain_threat', 'brain_fork', 'brain_win', 'brain_win_streak', 'player_win', 'player_win_streak', 'draw'];
 
-test('variety at home; short remarks and silent moments in a match', () => {
+test('variety at home', () => {
   for (const e of HOME) assert.ok(LINES[e].length >= 6 && new Set(LINES[e]).size === LINES[e].length, e);
-  for (const e of MATCH) {
-    assert.ok(LINES[e].includes(null), `${e} is sometimes silent`);
-    for (const line of LINES[e].filter(Boolean)) assert.ok(line.length <= 32, `${e}: ${line}`);
-  }
 });
 
-test('in a match: silent turns clear the old remark, taps and waiting get no speech', () => {
+test('in a match: taps and waiting get no speech, and never hold back a board remark', () => {
   const said = [];
-  let hushed = 0;
-  const b = new BrainBehavior({ face() {}, move() {}, say: (t) => said.push(t), hush: () => hushed++ });
+  const b = new BrainBehavior({ face() {}, move() {}, say: (t) => said.push(t) });
   const run = (ms) => { for (let t = 0; t < ms; t += 50) b.update(50); };
   b.context = 'turn';
-  b.emit('tap'); run(5000);
-  assert.deepEqual(said, []);
-  assert.equal(hushed, 1);
+  for (let i = 0; i < 7; i++) { b.emit('tap'); run(200); }
   run(60000);
   assert.deepEqual(said, []);
-  b.context = 'match';
-  b.activity(); said.length = 0; run(60000);
-  assert.deepEqual(said, []);
+  for (let i = 0; i < 7; i++) { b.emit('tap'); run(200); }
+  b.emit('brain_block'); run(600);
+  assert.deepEqual(said, LINES.brain_block);
 });
 
 test('a new visit continues with lines not yet said', () => {
@@ -197,9 +189,12 @@ test('every number or game name in a remark is filled in', () => {
   }
 });
 
-test('the two challenge lines are tied to their moments', () => {
-  const where = (text) => Object.keys(LINES).filter((e) => LINES[e].includes(text));
-  assert.deepEqual(where('لن تلعب؟ ليس لديك خيار!'), ['brain_threat']);
-  assert.deepEqual(where('ألم أقل لك؟ ليس لديك خيار!'), ['brain_win', 'brain_win_streak']);
-  assert.deepEqual(where('ليس لديك خيار!'), []);
+test('each important line belongs to exactly its own moment, with no silent turns', () => {
+  const only = { 'كنت أظن أنك لن تلاحظ ذلك!': ['player_block'], 'لم يكن لي خيار.': ['brain_block'],
+    'أعتقد أنك ترى ما سيحدث الآن!': ['brain_threat'], 'لن تلعب؟ ليس لديك خيار!': ['brain_fork'],
+    'ألم أقل لك؟ ليس لديك خيار!': ['brain_win', 'brain_win_streak'] };
+  for (const [line, events] of Object.entries(only)) {
+    assert.deepEqual(Object.keys(LINES).filter((e) => LINES[e].includes(line)), events);
+    for (const e of events) assert.deepEqual(LINES[e], [line]);
+  }
 });

@@ -41,6 +41,7 @@ test('same history, same move: nothing is random', () => {
 
 test('judging only states what is true', () => {
   assert.equal(judge(board('XX-OO----'), 8), 'missed_chance');
+  assert.equal(judge(board('XX-OO----'), 5), 'player_block');      // blocked, though you could have won
   assert.equal(judge(board('XX-OO----'), 2), null);               // that move wins
   assert.equal(judge(board('OO--X----'), 8), 'player_mistake');    // should have blocked at 2
   assert.equal(judge(board('OO--X----'), 2), 'player_block');
@@ -50,7 +51,7 @@ test('judging only states what is true', () => {
 
 test("the Brain's remarks about his own move are true", () => {
   assert.equal(judgeBrain(board('XX-O-----'), 2), 'brain_block');
-  assert.equal(judgeBrain(board('XX--O----'), 2), 'brain_threat');   // a block that also threatens
+  assert.equal(judgeBrain(board('XX--O----'), 2), 'brain_block');    // a block that also threatens
   assert.equal(judgeBrain(board('O-X-X---O'), 6), 'brain_fork');   // two lines, and X cannot win first
   assert.equal(judgeBrain(newBoard(), 4), null);
   assert.equal(judgeBrain(board('O---X----'), 1), 'brain_threat');   // one line, you must answer
