@@ -47,7 +47,7 @@ test('waiting: two idle remarks with the real waiting time, then silence', () =>
   assert.equal(log.lines.length, 0);
   run(3000);
   assert.equal(log.lines.length, 1);
-  assert.match(log.lines[0], /22/);
+  assert.equal(log.lines[0], LINES.player_idle[0]);
   run(200000);
   assert.equal(log.lines.length, 2);
   assert.equal(log.faces.at(-1), 'BORED');
@@ -77,7 +77,7 @@ test('a short absence is ignored, a long one is noticed', () => {
   assert.equal(log.lines.length, 0);
   b.playerAway(9000);
   run(1000);
-  assert.match(log.lines[0], /9/);
+  assert.equal(log.lines[0], LINES.player_return[0]);
 });
 
 test('a newer stronger event cancels the older one, a weaker one is ignored', () => {
@@ -137,4 +137,40 @@ test('leaving during an angry reaction still gets a welcome back', () => {
   b.playerAway(9000);          // nothing was updated while the app was hidden
   run(1500);
   assert.equal(log.faces[0], 'SURPRISED');
+});
+
+test('plenty of variety: no duplicate lines, several for every common event', () => {
+  const all = Object.values(LINES).flat();
+  assert.equal(new Set(all).size, all.length);
+  for (const e of ['arrive', 'games_open', 'game_unavailable', 'player_idle', 'player_idle_long',
+    'player_return', 'tap', 'tap_repeated', 'tap_spam']) assert.ok(LINES[e].length >= 6, e);
+});
+
+test('a new visit continues with lines not yet said', () => {
+  const said = [];
+  let saved = {};
+  const visit = () => {
+    const b = new BrainBehavior({ face() {}, move() {}, say: (t) => said.push(t), remember: (u) => { saved = JSON.parse(JSON.stringify(u)); } }, saved);
+    b.emit('arrive');
+    for (let t = 0; t < 1000; t += 50) b.update(50);
+  };
+  for (let i = 0; i < LINES.arrive.length + 1; i++) visit();
+  assert.deepEqual(said.slice(0, -1), LINES.arrive);
+  assert.equal(said.at(-1), LINES.arrive[0]);
+});
+
+test('every number or game name in a remark is filled in', () => {
+  for (const [event, bank] of Object.entries(LINES)) {
+    const said = [];
+    const b = new BrainBehavior({ face() {}, move() {}, say: (t) => said.push(t) });
+    for (let i = 0; i < bank.length; i++) {
+      // Speak directly as this event, with the facts it is given in the game.
+      b.used[event] = i;
+      if (event.startsWith('tap')) { b.hooks.say(bank[i].replace('{count}', '6')); continue; }
+      b.current = b.pending = null;
+      b.emit(event, { seconds: 22, game: 'لودو' });
+      for (let t = 0; t < 1000; t += 50) b.update(50);
+    }
+    for (const line of said) assert.doesNotMatch(line, /[{}]|undefined|:\s*[.!؟]/, `${event}: ${line}`);
+  }
 });

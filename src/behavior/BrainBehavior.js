@@ -43,10 +43,11 @@ export const TIMING = {
 };
 
 export class BrainBehavior {
-  // hooks: face(name), say(text, ms), move(name), rest()
-  constructor(hooks) {
+  // hooks: face(name), say(text, ms), move(name), and optionally remember(used).
+  // `used` counts the lines already said per event, kept from earlier visits.
+  constructor(hooks, used = {}) {
     this.hooks = hooks;
-    this.used = {};
+    this.used = { ...used };
     this.current = null;     // { event, priority, steps, index, left, rest }
     this.pending = null;
     this.mood = 'NEUTRAL';
@@ -164,6 +165,7 @@ export class BrainBehavior {
     if (!bank) return;
     const n = this.used[event] ?? 0;
     this.used[event] = n + 1;
+    this.hooks.remember?.(this.used);
     const text = bank[n % bank.length].replace(/\{(\w+)\}/g, (_, key) => data[key] ?? '');
     const speakMs = Math.min(8000, Math.max(600, text.length * 45));
     this.hooks.say(text, speakMs);

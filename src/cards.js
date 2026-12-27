@@ -1,11 +1,12 @@
-// The two cards beside the Brain. They only offer what really works:
+// The cards beside the Brain: Brain, games and settings. They only offer what really works:
 // games are listed as "coming soon" and start nothing.
 import { Screens } from './screens.js';
 
 export const GAMES = ['إكس أو', 'أونو', 'لودو', 'الشطرنج', 'الجكلة'];
 
 export function setupCards({ behavior }) {
-  const cards = { brain: document.getElementById('card-brain'), games: document.getElementById('card-games') };
+  const cards = { brain: document.getElementById('card-brain'), games: document.getElementById('card-games'),
+    settings: document.getElementById('card-settings') };
   const hint = document.getElementById('hint');
   const screens = new Screens(history, (name) => {
     for (const [key, el] of Object.entries(cards)) el.hidden = key !== name;
@@ -16,6 +17,7 @@ export function setupCards({ behavior }) {
   addEventListener('keydown', (e) => { if (e.key === 'Escape') screens.close(); });
 
   const openGames = () => { if (screens.open('games')) behavior.emit('games_open'); };
+  document.getElementById('gear').addEventListener('click', () => screens.open('settings'));
   document.getElementById('challenge').addEventListener('click', openGames);
   for (const b of document.querySelectorAll('[data-close]')) b.addEventListener('click', () => screens.close());
 

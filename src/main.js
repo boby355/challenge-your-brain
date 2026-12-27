@@ -81,11 +81,15 @@ try {
     onStart: (ms) => face.talk(ms),
     onFull: () => face.stopTalking(),
   });
+  // Which remarks were already said, so the next visit starts with new ones.
+  let said = {};
+  try { said = JSON.parse(localStorage.getItem('said')) ?? {}; } catch { /* private mode */ }
   const behavior = new BrainBehavior({
+    remember: (used) => { try { localStorage.setItem('said', JSON.stringify(used)); } catch { /* not saved */ } },
     face: (name) => { face.reset(); face.setMood(name); document.body.dataset.face = name; },
     say: (text, ms) => bubble.say(text, ms),
     move: (name) => motion.play(name),
-  });
+  }, said);
 
   const cards = setupCards({ behavior });
   // The table top, as a target only: it is part of the room mesh.
