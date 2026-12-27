@@ -28,6 +28,7 @@ export const REACTIONS = {
   piece_or_card_lost: { priority: 2, steps: [['SMUG', 'lean', 3200]] },
   player_good_move:   { priority: 3, steps: [['SHOCKED', 'recoil', 1200], ['ANNOYED', 'shake', 2600]] },
   player_block:       { priority: 3, steps: [['SURPRISED', 'recoil', 900], ['ANNOYED', 'lean', 1600]] },
+  brain_threat:       { priority: 3, steps: [['SMUG', 'lean', 2600]] },
   brain_block:        { priority: 3, steps: [['SMUG', 'lean', 2200]] },
   brain_fork:         { priority: 3, steps: [['ARROGANT', 'proud', 2600]] },
   turn_idle:          { priority: 1, steps: [['BORED', 'sag', 3500]], rest: 'BORED' },

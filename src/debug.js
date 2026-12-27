@@ -1,6 +1,6 @@
 // Developer tools, loaded only when the address ends with ?debug. Not secured.
 const EVENTS = ['arrive', 'tap', 'player_idle', 'player_idle_long', 'player_return', 'brain_turn',
-  'player_mistake', 'missed_chance', 'piece_or_card_lost', 'player_good_move', 'player_block', 'brain_block', 'brain_fork', 'turn_idle', 'match_start', 'brain_win', 'player_win', 'draw'];
+  'player_mistake', 'missed_chance', 'piece_or_card_lost', 'player_good_move', 'player_block', 'brain_block', 'brain_threat', 'brain_fork', 'turn_idle', 'match_start', 'brain_win', 'player_win', 'draw'];
 
 export function openDebug({ face, behavior, bubble, motion, lights, renderer, game }) {
   window.game = game;                         // for testing from the console

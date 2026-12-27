@@ -21,9 +21,13 @@ export function judge(before, cell) {
   return null;
 }
 
-// The same for the Brain's move, while the round goes on: 'brain_fork', 'brain_block' or null.
+// The same for the Brain's move, while the round goes on:
+// 'brain_fork', 'brain_threat', 'brain_block' or null.
 export function judgeBrain(before, cell) {
-  if (winningMoves(play(before, cell, 'O'), 'O').length >= 2 && !winningMoves(play(before, cell, 'O'), 'X').length) return 'brain_fork';
-  if (winningMoves(before, 'X').includes(cell)) return 'brain_block';
-  return null;
+  const after = play(before, cell, 'O');
+  // A threat only counts if you cannot simply win first.
+  const threats = winningMoves(after, 'X').length ? 0 : winningMoves(after, 'O').length;
+  if (threats >= 2) return 'brain_fork';
+  if (threats === 1) return 'brain_threat';
+  return winningMoves(before, 'X').includes(cell) ? 'brain_block' : null;
 }

@@ -49,9 +49,12 @@ test('judging only states what is true', () => {
 });
 
 test("the Brain's remarks about his own move are true", () => {
-  assert.equal(judgeBrain(board('XX--O----'), 2), 'brain_block');
+  assert.equal(judgeBrain(board('XX-O-----'), 2), 'brain_block');
+  assert.equal(judgeBrain(board('XX--O----'), 2), 'brain_threat');   // a block that also threatens
   assert.equal(judgeBrain(board('O-X-X---O'), 6), 'brain_fork');   // two lines, and X cannot win first
   assert.equal(judgeBrain(newBoard(), 4), null);
+  assert.equal(judgeBrain(board('O---X----'), 1), 'brain_threat');   // one line, you must answer
+  assert.equal(judgeBrain(board('XX--O----'), 8), null);             // you can win first: no boasting
 });
 
 // Simulated players. Their dice are seeded, so the numbers can be repeated.
@@ -90,6 +93,17 @@ test('10,000 rounds each: legal moves only, wins always taken, rates reported', 
     if (name !== 'perfect') assert.ok(score.brain > 0);    // a perfect player is never beaten
     if (name === 'casual') assert.ok(score.player > 1500, 'a careful player has a real chance');
   }
+});
+
+test("'brain_win' is sent only once his winning piece is on the board", () => {
+  const events = [];
+  const match = new Match({ emit: (e) => events.push([e, result(match.board)?.winner]), changed() {} });
+  match.newRound();
+  match.board = board('OO--X-X--'); match.phase = 'player';
+  match.tap(8);
+  assert.ok(!events.some(([e]) => e === 'brain_win'));
+  match.update(AFTER_REMARK * 2);
+  assert.deepEqual(events.at(-1), ['brain_win', 'O']);
 });
 
 function setup() {

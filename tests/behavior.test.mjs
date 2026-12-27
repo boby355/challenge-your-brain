@@ -142,17 +142,17 @@ test('leaving during an angry reaction still gets a welcome back', () => {
 const HOME = ['arrive', 'games_open', 'game_unavailable', 'player_idle', 'player_idle_long',
   'player_return', 'tap', 'tap_repeated', 'tap_spam'];
 const MATCH = ['match_start', 'turn_idle', 'player_block', 'player_good_move', 'player_mistake', 'missed_chance',
-  'brain_block', 'brain_fork', 'brain_win', 'brain_win_streak', 'player_win', 'player_win_streak', 'draw'];
+  'brain_block', 'brain_threat', 'brain_fork', 'brain_win', 'brain_win_streak', 'player_win', 'player_win_streak', 'draw'];
 
 test('variety at home; short remarks and silent moments in a match', () => {
   for (const e of HOME) assert.ok(LINES[e].length >= 6 && new Set(LINES[e]).size === LINES[e].length, e);
   for (const e of MATCH) {
     assert.ok(LINES[e].includes(null), `${e} is sometimes silent`);
-    for (const line of LINES[e].filter(Boolean)) assert.ok(line.length <= 32 || e === 'brain_fork', `${e}: ${line}`);
+    for (const line of LINES[e].filter(Boolean)) assert.ok(line.length <= 32, `${e}: ${line}`);
   }
 });
 
-test('in a match: silent turns clear the old remark, taps get no speech, one nudge on your turn', () => {
+test('in a match: silent turns clear the old remark, taps and waiting get no speech', () => {
   const said = [];
   let hushed = 0;
   const b = new BrainBehavior({ face() {}, move() {}, say: (t) => said.push(t), hush: () => hushed++ });
@@ -162,7 +162,7 @@ test('in a match: silent turns clear the old remark, taps get no speech, one nud
   assert.deepEqual(said, []);
   assert.equal(hushed, 1);
   run(60000);
-  assert.deepEqual(said, [LINES.turn_idle[0]]);
+  assert.deepEqual(said, []);
   b.context = 'match';
   b.activity(); said.length = 0; run(60000);
   assert.deepEqual(said, []);
@@ -195,4 +195,11 @@ test('every number or game name in a remark is filled in', () => {
     }
     for (const line of said) assert.doesNotMatch(line, /[{}]|undefined|:\s*[.!؟]/, `${event}: ${line}`);
   }
+});
+
+test('the two challenge lines are tied to their moments', () => {
+  const where = (text) => Object.keys(LINES).filter((e) => LINES[e].includes(text));
+  assert.deepEqual(where('لن تلعب؟ ليس لديك خيار!'), ['brain_threat']);
+  assert.deepEqual(where('ألم أقل لك؟ ليس لديك خيار!'), ['brain_win', 'brain_win_streak']);
+  assert.deepEqual(where('ليس لديك خيار!'), []);
 });

@@ -81,18 +81,19 @@ export const LINES = {
   ],
   // ---- During a match: short and plain. Each is sent only when the board really
   // is in that situation. `null` means he reacts with his face and says nothing.
-  match_start: ['لنرَ ما عندك.', null, null],
-  turn_idle: ['لن تلعب؟ ليس لديك خيار!', null],          // your turn, and you wait
-  player_block: ['كنت أظن أنك لن تلاحظ ذلك!', null, null],// you blocked his line
-  player_good_move: ['لم أتوقّع هذا.', null],            // you now threaten two lines
+  match_start: [null],
+  turn_idle: [null],                                      // waiting gets a face only
+  player_block: ['كنت أظن أنك لن تلاحظ ذلك!', null, null],   // you blocked his line
+  player_good_move: [null],
   player_mistake: ['أعتقد أنك ترى ما سيحدث الآن!', null],   // he can win on this move
-  missed_chance: [null, 'أأنت متأكد؟'],                  // you could have won
-  brain_block: ['لم يكن لي خيار.', null, null],          // he had to block you
-  brain_fork: ['ليس لديك خيار!', null, 'أعتقد أنك ترى ما سيحدث الآن!'],   // you cannot block both
-  brain_win: ['ألم أقل لك؟ ليس لديك خيار!', null, 'كما توقّعت.'],
-  brain_win_streak: ['مرة أخرى.', null, 'ألم أقل لك؟ ليس لديك خيار!'],
-  player_win: ['حسناً… هذه لك.', null, 'جولة أخرى.'],
-  player_win_streak: ['بدأتَ تزعجني.', null],
+  missed_chance: [null],
+  brain_threat: ['لن تلعب؟ ليس لديك خيار!', null],         // he can win next turn unless you answer
+  brain_block: ['لم يكن لي خيار.', null, null],            // he had to block you
+  brain_fork: ['أعتقد أنك ترى ما سيحدث الآن!', null],      // you cannot block both
+  brain_win: ['ألم أقل لك؟ ليس لديك خيار!', null],          // only after he has won
+  brain_win_streak: [null, 'ألم أقل لك؟ ليس لديك خيار!'],
+  player_win: ['حسناً… هذه لك.', null],
+  player_win_streak: ['حسناً… هذه لك.', null],
   draw: [null, 'تعادل. لا بأس.'],
   piece_or_card_lost: [
     'يا للأسف! غادرتنا قبل أن تتعرّف إلى بقية أرجاء الطاولة.',
