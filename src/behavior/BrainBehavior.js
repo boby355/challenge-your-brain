@@ -20,10 +20,11 @@ export const REACTIONS = {
   games_open:         { priority: 2, steps: [['SMUG', 'lean', 3000]] },
   game_unavailable:   { priority: 2, steps: [['ARROGANT', 'proud', 3200]] },
 
-  // Game events (stage of the first game onwards).
+  // Game events, sent by the match.
+  match_start:        { priority: 3, steps: [['ARROGANT', 'proud', 2600]] },
   brain_turn:         { priority: 2, steps: [['THINKING', 'ponder', 2200]], quiet: true },
-  player_mistake:     { priority: 2, steps: [['LAUGHING', 'laugh', 2000], ['SMUG', 'lean', 2000]] },
-  missed_chance:      { priority: 2, steps: [['LAUGHING', 'laugh', 2600], ['ARROGANT', 'proud', 1500]] },
+  player_mistake:     { priority: 3, steps: [['SMUG', 'lean', 3200]] },
+  missed_chance:      { priority: 3, steps: [['LAUGHING', 'laugh', 2600], ['ARROGANT', 'proud', 1500]] },
   piece_or_card_lost: { priority: 2, steps: [['SMUG', 'lean', 3200]] },
   player_good_move:   { priority: 3, steps: [['SHOCKED', 'recoil', 1200], ['ANNOYED', 'shake', 2600]] },
   brain_win:          { priority: 5, steps: [['HAPPY', 'hop', 1600], ['ARROGANT', 'proud', 3600]] },
@@ -63,6 +64,14 @@ export class BrainBehavior {
     if (event === 'tap') return this.#tap();
     event = this.#streak(event);
     return this.#start(event, data);
+  }
+
+  // A new round or leaving a match: drop whatever was playing.
+  reset() {
+    this.current = this.pending = null;
+    this.quiet = this.idleStage = 0;
+    this.mood = 'NEUTRAL';
+    this.#face(this.mood);
   }
 
   // Any input from the player: they are not idle any more.

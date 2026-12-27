@@ -82,14 +82,14 @@ test('a short absence is ignored, a long one is noticed', () => {
 
 test('a newer stronger event cancels the older one, a weaker one is ignored', () => {
   const { b, log, run } = setup();
-  b.emit('player_mistake');
+  b.emit('missed_chance');
   run(600);
   b.emit('player_win');
   run(1000);
   assert.equal(log.faces.at(-1), 'SHOCKED');
   assert.equal(b.emit('player_idle'), false);
   run(8000);
-  assert.ok(!log.faces.includes('SMUG'), 'cancelled step must not play');
+  assert.ok(!log.faces.includes('ARROGANT'), 'cancelled step must not play');
 });
 
 test('winning streaks change the reaction', () => {
@@ -143,7 +143,8 @@ test('plenty of variety: no duplicate lines, several for every common event', ()
   const all = Object.values(LINES).flat();
   assert.equal(new Set(all).size, all.length);
   for (const e of ['arrive', 'games_open', 'game_unavailable', 'player_idle', 'player_idle_long',
-    'player_return', 'tap', 'tap_repeated', 'tap_spam']) assert.ok(LINES[e].length >= 6, e);
+    'player_return', 'tap', 'tap_repeated', 'tap_spam', 'match_start', 'player_mistake', 'missed_chance',
+    'player_good_move', 'brain_win', 'brain_win_streak', 'player_win', 'player_win_streak', 'draw']) assert.ok(LINES[e].length >= 6, e);
 });
 
 test('a new visit continues with lines not yet said', () => {

@@ -9,11 +9,18 @@ import { BrainMotion } from './brainMotion.js';
 import { SpeechBubble } from './speechBubble.js';
 import { setupCards } from './cards.js';
 import { setupDisplay } from './display.js';
+import { Match } from './games/tictactoe/match.js';
+import { createBoardView } from './games/tictactoe/view.js';
 
 // Where the face sits on the brain (model units). Adjust here if needed.
 const FACE = { width: 0.6, height: 0.6 * 340 / 320, centerX: 0, centerY: 0.168 };
 // The Brain stands near the far end of the table.
 const BRAIN = { scale: 0.74, z: -0.62, halfHeight: 0.4853 };
+// In the raised game view he leans back to look up at the player, or the folds
+// on top would hide his mouth.
+const LOOK_UP = -0.62;
+// He also steps back and draws in a little, so no movement of his reaches the board.
+const GAME_BACK = 0.2, GAME_SHRINK = 0.12;
 
 const stage = document.getElementById('stage');
 const status = document.getElementById('status');
@@ -91,7 +98,28 @@ try {
     move: (name) => motion.play(name),
   }, said);
 
-  const cards = setupCards({ behavior });
+  // Tic-Tac-Toe. The match decides; the view, the panel and the Brain follow.
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const board = createBoardView({ reducedMotion });
+  scene.add(board.group);
+  let cards = null;
+  const match = new Match({
+    emit: (event) => {
+      if (event === 'match_start') { behavior.reset(); bubble.hide(); }
+      behavior.emit(event);
+    },
+    changed: (m, cell) => {
+      board.sync(m);
+      cards?.show();
+      if (cell !== null && m.board[cell] === 'O') motion.play('lean');
+    },
+  });
+  cards = setupCards({ behavior, match, onMatch: (on) => {
+    camera.userData.view(on ? 'game' : 'home', reducedMotion);
+    document.body.toggleAttribute('data-match', on);
+    if (!on) { behavior.reset(); bubble.hide(); }
+  } });
+
   // The table top, as a target only: it is part of the room mesh.
   const tableTop = new THREE.Mesh(new THREE.BoxGeometry(TABLE.halfWidth * 2, 0.08, TABLE.halfLength * 2));
   tableTop.position.y = -0.04;
@@ -114,7 +142,13 @@ try {
     const r = renderer.domElement.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1,
       1 - ((e.clientY - r.top) / r.height) * 2), camera);
-    if (ray.intersectObject(brain, true).length) {
+    if (cards.playing) {
+      const cell = board.pick(ray);
+      // The board only listens once the camera has arrived and no question is open.
+      if (cell !== null && cards.screens.current === 'match' && !camera.userData.moving()) match.tap(cell);
+      else if (cell === null && ray.intersectObject(brain, true).length) behavior.emit('tap');
+      if (cards.screens.current === 'settings') cards.close();
+    } else if (ray.intersectObject(brain, true).length) {
       behavior.emit('tap');
       cards.openBrain();
     } else if (ray.intersectObject(tableTop).length) cards.openGames();
@@ -135,7 +169,7 @@ try {
       face.material.color.set(L.face);
     } };
     const { openDebug } = await import('./debug.js');
-    openDebug({ face, behavior, bubble, motion, lights, renderer, game: { face, behavior, camera, brain, character, motion, cards } });
+    openDebug({ face, behavior, bubble, motion, lights, renderer, game: { face, behavior, camera, brain, character, motion, cards, match, board } });
   }
 
   const clock = new THREE.Timer();
@@ -152,8 +186,16 @@ try {
     behavior.update(ms);
     bubble.update(ms);
     face.update(Math.min(ms, 100));
+    camera.userData.update(Math.min(ms, 100));
+    if (cards.screens.current === 'match') match.update(ms);
+    board.update(Math.min(ms, 100));
     const pose = motion.update(Math.min(ms, 100));
-    character.position.set(0, feet, 0);
+    const up = camera.userData.amount();
+    character.rotation.x = LOOK_UP * up;
+    const size = 1 - GAME_SHRINK * up;
+    character.scale.setScalar(BRAIN.scale * size);
+    character.position.set(0, feet * size * Math.cos(LOOK_UP * up), -GAME_BACK * up);   // feet stay on the table
+    brainShadow.position.z = BRAIN.z + 0.02 - 0.04 * up;
     brain.position.set(0, pose.y, BRAIN.z + pose.z);
     brain.rotation.set(pose.rx, pose.ry, pose.rz);
     brain.scale.set(2 - pose.sy, pose.sy, 2 - pose.sy);

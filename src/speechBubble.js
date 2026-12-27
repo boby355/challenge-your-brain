@@ -22,6 +22,10 @@ export class SpeechBubble {
     this.onStart(speakMs);
   }
 
+  hide() {
+    this.el.hidden = true;
+  }
+
   showAll() {
     if (!this.text || this.time >= this.speakMs) return;
     this.time = this.speakMs;

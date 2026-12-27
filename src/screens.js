@@ -1,4 +1,4 @@
-// Which card is open: none (home), 'brain' or 'games'.
+// Which card is open: none (home) or a name such as 'brain', 'games' or 'match'.
 // The browser history holds one entry while a card is open, so Android's back
 // button closes the card instead of leaving the game.
 export class Screens {
@@ -21,8 +21,8 @@ export class Screens {
 
   close() {
     if (!this.current) return;
+    this.leaving = true;      // first: onChange may open another card straight away
     this.#show(null);
-    this.leaving = true;
     this.history.back();
   }
 

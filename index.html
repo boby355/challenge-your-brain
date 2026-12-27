@@ -39,6 +39,12 @@
   .primary { background: #35b7cc; min-height: 52px; font-size: 1.1rem; }
   #game-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   #game-list button { min-height: 48px; line-height: 1.25; }
+  #score { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 0; text-align: center; }
+  #score dt { font-size: .75rem; } #score dd { margin: 0; font-size: 1.4rem; font-weight: 700; }
+  .game.ready { background: #35b7cc; }
+  /* During a match the board takes the middle, so the sides move out a little. */
+  body[data-match] { --brain: 33dvh; }
+  body[data-match] h1 { display: none; }
   .game small { display: block; font-weight: 400; font-size: .72rem; opacity: .75; }
   @keyframes card-in { from { opacity: 0; transform: translate(16px, -50%); } }
 
@@ -79,6 +85,17 @@
     <section id="card-games" class="card" aria-labelledby="games-title" hidden>
       <h2 id="games-title">اختر لعبة</h2>
       <div id="game-list"><button type="button" data-close>رجوع</button></div>
+    </section>
+    <section id="card-match" class="card" aria-label="الجولة" hidden>
+      <h2 id="turn" role="status">دورك</h2>
+      <dl id="score"><div><dt>أنت</dt><dd id="score-player">0</dd></div><div><dt>العقل</dt><dd id="score-brain">0</dd></div><div><dt>تعادل</dt><dd id="score-draw">0</dd></div></dl>
+      <button type="button" id="again" class="primary" hidden>العب مجدداً</button>
+      <button type="button" id="exit">خروج</button>
+    </section>
+    <section id="card-confirm" class="card" aria-labelledby="confirm-title" hidden>
+      <h2 id="confirm-title">تغادر الجولة؟</h2>
+      <button type="button" data-close class="primary">أكمل اللعب</button>
+      <button type="button" id="leave">نعم، أغادر</button>
     </section>
     <section id="card-settings" class="card" aria-labelledby="settings-title" hidden>
       <h2 id="settings-title">الإعدادات</h2>
