@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual">
 <title>تحدي عقل</title>
 <link rel="icon" href="data:,">
 <style>
@@ -52,6 +52,23 @@
           white-space: nowrap; background: #ffffffc9; border-radius: 99px; font-size: .85rem; pointer-events: none; }
   #gear { position: fixed; bottom: calc(8px + var(--safe-b)); left: calc(8px + var(--safe-l)); width: 44px; height: 44px; padding: 0;
           display: grid; place-items: center; border-radius: 50%; background: #ffffffc9; }
+  /* Chat: its own button, opposite the gear, and a panel on the right. */
+  #chat-open { position: fixed; bottom: calc(8px + var(--safe-b)); right: calc(8px + var(--safe-r)); width: 52px; height: 52px;
+          padding: 0; display: grid; place-items: center; border-radius: 50%; background: #ffffffee; }
+  #card-chat { top: 6px; right: calc(8px + var(--safe-r)); left: auto; transform: none; height: calc(100% - 12px); max-height: none;
+          width: min(300px, calc(50% - 23lvh - 18px)); display: flex; flex-direction: column; gap: 6px; padding: 8px; overflow: hidden; animation: none; }
+  #card-chat header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  #card-chat.compact header { display: none; }
+  #card-chat.compact { gap: 4px; padding: 5px; }
+  #chat-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 5px; }
+  .msg { flex: none; max-width: 92%; margin: 0; padding: 5px 9px; border: 1px solid #35b7cc; border-radius: 12px; line-height: 1.5;
+          font-size: .9rem; overflow-wrap: anywhere; }
+  .msg:first-child { margin-top: auto; }
+  .msg.player { align-self: flex-start; background: #35b7cc; }
+  .msg.brain { align-self: flex-end; background: #fff; }
+  #chat-form { display: flex; gap: 5px; }
+  #chat-input { flex: 1; min-width: 0; min-height: 44px; padding: 0 9px; font: inherit; font-size: 16px; color: inherit;
+          border: 2px solid #35b7cc; border-radius: 12px; background: #fff; }
   #full-setting { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   #full-setting i { flex: none; width: 38px; height: 22px; border-radius: 99px; background: #b7c9d1; position: relative; }
   #full-setting i::after { content: ''; position: absolute; top: 3px; right: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: right .15s; }
@@ -103,6 +120,15 @@
       <p id="full-unsupported" hidden>ملء الشاشة غير مدعوم في هذا المتصفح.</p>
       <button type="button" data-close>رجوع</button>
     </section>
+    <section id="card-chat" class="card" aria-label="الدردشة مع العقل" hidden>
+      <header><h2>العقل</h2><button type="button" data-close>رجوع</button></header>
+      <div id="chat-log" role="log" aria-live="polite"></div>
+      <form id="chat-form" autocomplete="off">
+        <input id="chat-input" type="text" dir="auto" maxlength="400" enterkeyhint="send" placeholder="اكتب رسالة" aria-label="رسالتك">
+        <button type="submit" id="chat-send">إرسال</button>
+      </form>
+    </section>
+    <button type="button" id="chat-open" aria-label="الدردشة" hidden><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01" stroke-width="2.8"/></svg></button>
     <button type="button" id="gear" aria-label="الإعدادات"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button>
   </div>
   <div id="rotate" role="alert" hidden>

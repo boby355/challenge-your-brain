@@ -5,9 +5,9 @@ import { Screens } from './screens.js';
 export const GAMES = [{ name: 'إكس أو', id: 'tictactoe', ready: true }, { name: 'أونو' }, { name: 'لودو' },
   { name: 'الشطرنج' }, { name: 'الجكلة' }];
 
-export function setupCards({ behavior, match, onMatch }) {
+export function setupCards({ behavior, match, onMatch, onChat }) {
   const $ = (id) => document.getElementById(id);
-  const cards = Object.fromEntries(['brain', 'games', 'settings', 'match', 'confirm'].map((n) => [n, $(`card-${n}`)]));
+  const cards = Object.fromEntries(['brain', 'games', 'settings', 'match', 'confirm', 'chat'].map((n) => [n, $(`card-${n}`)]));
   const hint = $('hint');
   let playing = false;          // a match is on the table
   let shown = null;
@@ -22,6 +22,10 @@ export function setupCards({ behavior, match, onMatch }) {
     }
     for (const [key, el] of Object.entries(cards)) el.hidden = key !== name;
     hint.hidden = name !== null;
+    // The chat button belongs to the open room only, so it never covers a card.
+    $('chat-open').hidden = name !== null || playing;
+    if (name === 'chat' && previous !== 'chat') onChat(true);
+    else if (previous === 'chat' && name !== 'chat') onChat(false);
     document.body.dataset.card = name ?? '';
   });
   addEventListener('popstate', () => screens.popped());
@@ -41,6 +45,7 @@ export function setupCards({ behavior, match, onMatch }) {
   }
 
   const openGames = () => { if (screens.open('games')) behavior.emit('games_open'); };
+  $('chat-open').addEventListener('click', () => screens.open('chat'));
   $('gear').addEventListener('click', () => screens.open('settings'));
   $('challenge').addEventListener('click', openGames);
   $('again').addEventListener('click', () => { if (match.phase === 'over') match.newRound(); });

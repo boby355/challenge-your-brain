@@ -11,6 +11,9 @@ import { setupCards } from './cards.js';
 import { setupDisplay } from './display.js';
 import { Match } from './games/tictactoe/match.js';
 import { createBoardView } from './games/tictactoe/view.js';
+import { ChatService } from './chat/chatService.js';
+import { LocalProvider } from './chat/localProvider.js';
+import { createChatView } from './chat/chatView.js';
 
 // Where the face sits on the brain (model units). Adjust here if needed.
 const FACE = { width: 0.6, height: 0.6 * 340 / 320, centerX: 0, centerY: 0.168 };
@@ -75,7 +78,14 @@ try {
   scene.add(brainShadow, tableShadow);
 
   const camera = createSeatedCamera();
+  // While typing, a keyboard may shrink the page. The picture must not follow it,
+  // or the seated view would change, so it keeps its size until typing ends.
+  let typing = false;
+  const drawn = { width: 0, height: 0 };
   const resize = () => {
+    if (typing && stage.clientWidth === drawn.width && stage.clientHeight < drawn.height) return;
+    drawn.width = stage.clientWidth;
+    drawn.height = stage.clientHeight;
     renderer.setSize(stage.clientWidth, stage.clientHeight);
     camera.userData.resize(stage.clientWidth, stage.clientHeight);
   };
@@ -115,7 +125,39 @@ try {
       if (cell !== null && m.board[cell] === 'O') motion.play('lean');
     },
   });
-  cards = setupCards({ behavior, match, onMatch: (on) => {
+  // Chat. playBrainResponse is the one way an answer reaches the Brain, wherever
+  // it was written.
+  let view = null;
+  const playBrainResponse = (response, shown) => behavior.respond(response, () => {
+    view.add('brain', response.reply);
+    face.talk(response.speak_duration_ms);
+    shown?.();
+  });
+  const chat = new ChatService({
+    provider: new LocalProvider(),
+    expressions: Object.keys(face.config.expressions),
+    play: playBrainResponse,
+    stop: () => face.stopTalking(),
+  });
+  view = createChatView({
+    onSend: (text) => {
+      const sent = chat.send(text);
+      if (sent !== null) view.add('player', sent);
+      return sent;
+    },
+    onTyping: (on) => { typing = on; if (!on) resize(); },
+  });
+  const onChat = (on) => {
+    if (!on) chat.cancel();
+    behavior.reset();
+    bubble.hide();
+    face.stopTalking();
+    behavior.context = on ? 'chat' : 'home';
+    if (on) view.open();
+    else view.close();
+  };
+
+  cards = setupCards({ behavior, match, onChat, onMatch: (on) => {
     camera.userData.view(on ? 'game' : 'home', reducedMotion);
     document.body.toggleAttribute('data-match', on);
     if (!on) { behavior.reset(); bubble.hide(); }
@@ -149,6 +191,9 @@ try {
       if (cell !== null && cards.screens.current === 'match' && !camera.userData.moving()) match.tap(cell);
       else if (cell === null && ray.intersectObject(brain, true).length) behavior.emit('tap');
       if (cards.screens.current === 'settings') cards.close();
+    } else if (cards.screens.current === 'chat') {
+      // Only the chat's own button leaves it; a touch on him gets a look.
+      if (ray.intersectObject(brain, true).length) behavior.emit('tap');
     } else if (ray.intersectObject(brain, true).length) {
       behavior.emit('tap');
       cards.openBrain();
@@ -203,6 +248,7 @@ try {
     renderer.render(scene, camera);
   });
   document.getElementById('hint').hidden = false;
+  document.getElementById('chat-open').hidden = false;
   status.hidden = true;
 } catch (error) {
   console.error(error);

@@ -47,6 +47,7 @@ export const TIMING = {
   away: 5000,           // shorter absences are ignored
   tapWindow: 2500,      // taps closer than this count together
   minGap: 500,          // at most two face changes a second
+  replyHold: 2000,      // the face of a chat reply stays a little after the words
 };
 
 export class BrainBehavior {
@@ -64,13 +65,25 @@ export class BrainBehavior {
     this.sinceTap = Infinity;
     this.wins = { brain: 0, player: 0 };   // consecutive wins
     this.sinceFace = Infinity;
-    this.context = 'home';   // 'home', 'turn' (your move in a match) or 'match'
+    this.context = 'home';   // 'home', 'chat', 'turn' (your move in a match) or 'match'
   }
 
   emit(event, data = {}) {
     if (event === 'tap') return this.#tap();
     event = this.#streak(event);
     return this.#start(event, data);
+  }
+
+  // A chat reply: the same face, movement and timing machinery as any reaction,
+  // above all of them in priority. Calling again replaces the older reply.
+  // onStart runs when the pause is over and he begins to speak.
+  respond({ expression, move, delay_ms, speak_duration_ms }, onStart) {
+    this.activity();
+    this.current = null;
+    this.pending = {
+      event: 'chat_reply', priority: 6, index: 0, rest: 'NEUTRAL', quiet: true, data: {},
+      steps: [[expression, move, speak_duration_ms + TIMING.replyHold]], wait: delay_ms, onStart,
+    };
   }
 
   // A new round or leaving a match: drop whatever was playing.
@@ -93,6 +106,7 @@ export class BrainBehavior {
 
   playerAway(ms) {
     this.activity();
+    if (this.context === 'chat') return;   // never talk over a conversation
     // Whatever was playing when they left is stale by now.
     if (ms < TIMING.away) return;
     this.current = this.pending = null;
@@ -181,6 +195,7 @@ export class BrainBehavior {
     this.current.left = duration;
     this.#face(face);
     this.hooks.move(move);
+    if (first) this.current.onStart?.();
     // A remark stays up long enough to be read, even if you move meanwhile.
     if (first && !this.current.quiet) this.#say(this.current.event, this.current.data);
   }
