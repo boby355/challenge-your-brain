@@ -69,6 +69,34 @@
   #chat-form { display: flex; gap: 5px; }
   #chat-input { flex: 1; min-width: 0; min-height: 44px; padding: 0 9px; font: inherit; font-size: 16px; color: inherit;
           border: 2px solid #35b7cc; border-radius: 12px; background: #fff; }
+  /* UNO: your hand along the bottom, clear of the gear; the panel ends above it. */
+  body { --hand: clamp(76px, 27dvh, 132px); }
+  #hand { display: none; position: fixed; left: calc(60px + var(--safe-l)); right: calc(6px + var(--safe-r)); bottom: var(--safe-b);
+          height: calc(var(--hand) + 10px); padding: 10px 4px 2px; gap: 4px; overflow-x: auto; overflow-y: hidden; touch-action: pan-x; }
+  body[data-playing="uno"] #hand { display: flex; }
+  #hand .playing-card { flex: none; height: var(--hand); width: calc(var(--hand) * 2 / 3); min-width: 48px; padding: 0; border: 0; border-radius: 9px;
+          background: none; filter: drop-shadow(0 2px 3px #0005); }
+  #hand .playing-card:first-child { margin-left: auto; }
+  #hand .playing-card:last-child { margin-right: auto; }
+  #hand img { display: block; width: 100%; height: 100%; }
+  #hand .playing-card.off { filter: brightness(.55) saturate(.6); }
+  #hand .playing-card.up { transform: translateY(-9px); outline: 3px solid #35d0e8; }
+  #hand.waiting { opacity: .75; }
+  body[data-playing="uno"] #card-uno { top: 6px; transform: none; max-height: calc(100dvh - var(--hand) - 18px - var(--safe-b));
+          gap: 4px; padding: 6px 8px; animation: none; }
+  body[data-playing="uno"] #card-settings, body[data-playing="uno"] #card-confirm { z-index: 2; }
+  .uno-line { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 10px; margin: 0; font-size: .8rem; text-align: center; }
+  .chip { padding: 0 8px; border-radius: 99px; background: var(--c); color: #fff; text-shadow: 0 1px 2px #000a; }
+  #uno-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  #uno-actions .primary { grid-column: 1 / -1; min-height: 44px; }
+  .alert { background: #ffb21a; border-color: #c97f00; }
+  #uno-colors { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  #uno-colors [data-color] { background: var(--c); border-color: #fff; color: #fff; text-shadow: 0 1px 2px #000a; }
+  #uno-cancel { grid-column: 1 / -1; }
+  /* Choosing a colour needs the whole panel on a short screen. */
+  #card-uno:has(#uno-colors:not([hidden])) .uno-line { display: none; }
+  #uno-hint { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  @media (max-height: 340px) { #card-uno:has(#uno-actions .primary:not([hidden])) #uno-score { display: none; } }
   #full-setting { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   #full-setting i { flex: none; width: 38px; height: 22px; border-radius: 99px; background: #b7c9d1; position: relative; }
   #full-setting i::after { content: ''; position: absolute; top: 3px; right: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: right .15s; }
@@ -107,8 +135,32 @@
       <h2 id="turn" role="status">دورك</h2>
       <dl id="score"><div><dt>أنت</dt><dd id="score-player">0</dd></div><div><dt>العقل</dt><dd id="score-brain">0</dd></div><div><dt>تعادل</dt><dd id="score-draw">0</dd></div></dl>
       <button type="button" id="again" class="primary" hidden>العب مجدداً</button>
-      <button type="button" id="exit">خروج</button>
+      <button type="button" id="exit" data-exit>خروج</button>
     </section>
+    <section id="card-uno" class="card" aria-label="جولة أونو" hidden>
+      <h2 id="uno-turn" role="status">دورك</h2>
+      <p class="uno-line"><span>اللون <b id="uno-color" class="chip"></b></span><span>بطاقات العقل <b id="uno-brain-count"></b></span></p>
+      <p id="uno-hint" class="uno-line" role="status"></p>
+      <div id="uno-actions">
+        <button type="button" id="uno-say" class="primary alert" hidden>أونو!</button>
+        <button type="button" id="uno-catch" class="primary alert" hidden>امسكه!</button>
+        <button type="button" id="uno-challenge" class="primary" hidden>أتحدّى</button>
+        <button type="button" id="uno-accept" hidden>أسحب 4</button>
+        <button type="button" id="uno-again" class="primary" hidden>العب مجدداً</button>
+        <button type="button" id="uno-draw" hidden>اسحب</button>
+        <button type="button" id="uno-pass" hidden>احتفظ بها</button>
+        <button type="button" id="uno-exit" data-exit>خروج</button>
+      </div>
+      <div id="uno-colors" hidden>
+        <button type="button" data-color="r">▲ أحمر</button>
+        <button type="button" data-color="y">● أصفر</button>
+        <button type="button" data-color="g">■ أخضر</button>
+        <button type="button" data-color="b">◆ أزرق</button>
+        <button type="button" id="uno-cancel">إلغاء</button>
+      </div>
+      <p id="uno-score" class="uno-line"></p>
+    </section>
+    <div id="hand" dir="ltr" role="group" aria-label="بطاقاتك"></div>
     <section id="card-confirm" class="card" aria-labelledby="confirm-title" hidden>
       <h2 id="confirm-title">تغادر الجولة؟</h2>
       <button type="button" data-close class="primary">أكمل اللعب</button>

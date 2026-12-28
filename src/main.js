@@ -11,6 +11,8 @@ import { setupCards } from './cards.js';
 import { setupDisplay } from './display.js';
 import { Match } from './games/tictactoe/match.js';
 import { createBoardView } from './games/tictactoe/view.js';
+import { createPanel } from './games/tictactoe/panel.js';
+import { createUno } from './games/uno/index.js';
 import { ChatService } from './chat/chatService.js';
 import { LocalProvider } from './chat/localProvider.js';
 import { createChatView } from './chat/chatView.js';
@@ -112,19 +114,28 @@ try {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const board = createBoardView({ reducedMotion });
   scene.add(board.group);
-  let cards = null;
+  let cards = null, ticPanel = null;
+  const emit = (event) => {
+    if (event === 'match_start') { behavior.reset(); bubble.hide(); behavior.context = 'match'; }
+    behavior.emit(event);
+  };
   const match = new Match({
-    emit: (event) => {
-      if (event === 'match_start') { behavior.reset(); bubble.hide(); behavior.context = 'match'; }
-      behavior.emit(event);
-    },
+    emit,
     changed: (m, cell) => {
       behavior.context = m.phase === 'idle' ? 'home' : m.phase === 'player' ? 'turn' : 'match';
       board.sync(m);
-      cards?.show();
+      ticPanel?.render();
       if (cell !== null && m.board[cell] === 'O') motion.play('lean');
     },
   });
+  ticPanel = createPanel(match);
+  const uno = createUno({ scene, behavior, emit, reducedMotion, active: () => cards?.screens.current === 'match' });
+  const games = {
+    tictactoe: { panel: document.getElementById('card-match'), start: () => match.newRound(), stop: () => match.stop(),
+      get over() { return match.phase === 'over'; } },
+    uno: { panel: document.getElementById('card-uno'), start: uno.start, stop: uno.stop, get over() { return uno.over; } },
+  };
+
   // Chat. playBrainResponse is the one way an answer reaches the Brain, wherever
   // it was written.
   let view = null;
@@ -157,9 +168,11 @@ try {
     else view.close();
   };
 
-  cards = setupCards({ behavior, match, onChat, onMatch: (on) => {
+  cards = setupCards({ behavior, games, onChat, onMatch: (on, id) => {
     camera.userData.view(on ? 'game' : 'home', reducedMotion);
     document.body.toggleAttribute('data-match', on);
+    if (on) document.body.dataset.playing = id;
+    else delete document.body.dataset.playing;
     if (!on) { behavior.reset(); bubble.hide(); }
   } });
 
@@ -186,7 +199,7 @@ try {
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1,
       1 - ((e.clientY - r.top) / r.height) * 2), camera);
     if (cards.playing) {
-      const cell = board.pick(ray);
+      const cell = cards.playing === 'tictactoe' ? board.pick(ray) : null;
       // The board only listens once the camera has arrived and no question is open.
       if (cell !== null && cards.screens.current === 'match' && !camera.userData.moving()) match.tap(cell);
       else if (cell === null && ray.intersectObject(brain, true).length) behavior.emit('tap');
@@ -215,7 +228,7 @@ try {
       face.material.color.set(L.face);
     } };
     const { openDebug } = await import('./debug.js');
-    openDebug({ face, behavior, bubble, motion, lights, renderer, game: { face, behavior, camera, brain, character, motion, cards, match, board } });
+    openDebug({ face, behavior, bubble, motion, lights, renderer, game: { face, behavior, camera, brain, character, motion, cards, match, board, uno } });
   }
 
   const clock = new THREE.Timer();
@@ -235,6 +248,7 @@ try {
     camera.userData.update(Math.min(ms, 100));
     if (cards.screens.current === 'match') match.update(ms);
     board.update(Math.min(ms, 100));
+    uno.update(Math.min(ms, 100), cards.screens.current === 'match');
     const pose = motion.update(Math.min(ms, 100));
     const up = camera.userData.amount();
     character.rotation.x = LOOK_UP * up;

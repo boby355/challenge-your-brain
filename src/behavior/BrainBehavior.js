@@ -32,6 +32,24 @@ export const REACTIONS = {
   brain_block:        { priority: 3, steps: [['SMUG', 'lean', 2200]] },
   brain_fork:         { priority: 3, steps: [['ARROGANT', 'proud', 2600]] },
   turn_idle:          { priority: 1, steps: [['BORED', 'sag', 3500]], rest: 'BORED' },
+  // UNO. Each is sent only after the cards have really moved.
+  uno_player_draws:   { priority: 2, steps: [['SMUG', 'lean', 2200]] },
+  uno_player_hit:     { priority: 3, steps: [['LAUGHING', 'laugh', 2200], ['ARROGANT', 'proud', 1400]] },
+  uno_brain_draws:    { priority: 2, steps: [['CONFUSED', 'ponder', 1800]], quiet: true },
+  uno_brain_hit:      { priority: 3, steps: [['SHOCKED', 'recoil', 1100], ['ANNOYED', 'shake', 1800]] },
+  uno_brain_skip:     { priority: 2, steps: [['SMUG', 'lean', 2000]], quiet: true },
+  uno_player_skip:    { priority: 2, steps: [['ANNOYED', 'shake', 1800]], quiet: true },
+  uno_brain_wild4:    { priority: 3, steps: [['ARROGANT', 'proud', 2800]] },
+  uno_player_wild4:   { priority: 3, steps: [['SURPRISED', 'recoil', 900], ['THINKING', 'ponder', 1800]] },
+  uno_challenge_failed: { priority: 4, steps: [['ARROGANT', 'proud', 2600]] },    // you challenged him, he was honest
+  uno_challenge_beaten: { priority: 4, steps: [['SHOCKED', 'recoil', 1200], ['ANNOYED', 'sag', 1800]] },
+  uno_challenge_wrong:  { priority: 4, steps: [['CONFUSED', 'shake', 1800], ['ANNOYED', 'sag', 1400]] },  // he challenged you, wrongly
+  uno_bluff_caught:     { priority: 4, steps: [['LAUGHING', 'laugh', 2400], ['SMUG', 'lean', 1500]] },
+  uno_brain_call:     { priority: 4, steps: [['ARROGANT', 'proud', 2600]] },
+  uno_player_call:    { priority: 3, steps: [['THINKING', 'ponder', 2000]], quiet: true },
+  uno_caught_you:     { priority: 4, steps: [['LAUGHING', 'laugh', 2400], ['SMUG', 'lean', 1500]] },
+  uno_caught_me:      { priority: 4, steps: [['SHOCKED', 'recoil', 1200], ['SURRENDER', 'sag', 1800]] },
+
   brain_win:          { priority: 5, steps: [['HAPPY', 'hop', 1600], ['ARROGANT', 'proud', 3600]] },
   brain_win_streak:   { priority: 5, steps: [['LAUGHING', 'laugh', 2200], ['ARROGANT', 'proud', 3200]] },
   player_win:         { priority: 5, steps: [['SHOCKED', 'recoil', 1500], ['SAD', 'sag', 2800]] },
