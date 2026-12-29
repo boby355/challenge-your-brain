@@ -2,37 +2,46 @@
 // score, and which real events he reacts to. All card movement is in rules.js.
 import { UnoGame, other } from './rules.js';
 import { Opponent } from './opponent.js';
+import { cardName } from './art.js';
 
-export const THINK = 1200;           // ms
-export const AFTER_REMARK = 2200;    // longer, so a remark can be read first
+export const THINK = [700, 1550];    // ms: longer when he has more to weigh
+export const AFTER_REMARK = 1800;    // at least this long, so a remark can be read
+export const STUCK = 15000;          // an animation that never ends is cut short
 export const UNO_WINDOW = 4000;      // time to say «أونو», or to catch him
 
 export class UnoMatch {
-  // hooks: emit(event), changed(match)
-  constructor(hooks, { seed = () => Math.floor(Math.random() * 2 ** 32) } = {}) {
+  // hooks: emit(event), changed(match), and optionally present(events, done) to
+  // show what just happened. Nothing moves on, and nothing may be tapped, until
+  // done() is called.
+  constructor(hooks, { seed = () => Math.floor(Math.random() * 2 ** 32), jitter = Math.random } = {}) {
     this.hooks = hooks;
     this.seed = seed;
+    this.jitter = jitter;
     this.opponent = new Opponent();
     this.score = { player: 0, brain: 0 };
     this.starter = 'brain';          // so that the first round starts with the player
     this.game = null;
     this.wait = 0;
     this.log = '';                   // the last thing that happened, in words
+    this.token = 0;                  // goes up whenever an earlier showing is void
+    this.busy = false;
   }
 
-  get over() { return this.game?.phase === 'over'; }
+  get over() { return this.game?.phase === 'over' || this.game?.phase === 'void'; }
 
   newRound() {
+    this.#interrupt();
     this.starter = other(this.starter);
     this.game = new UnoGame({ seed: this.seed(), starter: this.starter });
     this.wait = AFTER_REMARK;
-    this.log = '';
+    this.log = this.game.fault ? describe(this.game.events) : '';
     this.hooks.emit('match_start');
-    this.hooks.changed(this);
+    this.#present([], null);
   }
 
   // Leaving: an unfinished round counts for nobody and the starter does not move on.
   stop() {
+    this.#interrupt();
     if (this.game && !this.over) this.starter = other(this.starter);
     this.game = null;
     this.hooks.changed(this);
@@ -48,11 +57,16 @@ export class UnoMatch {
   accept() { return this.#act((g) => g.accept('player')); }
 
   // Time left to say «أونو» or to catch him, 0 when no window is open.
-  get window() { return this.game?.phase === 'uno' ? Math.max(0, this.wait) : 0; }
+  get window() { return !this.busy && this.game?.phase === 'uno' ? Math.max(0, this.wait) : 0; }
 
   update(dt) {
     const g = this.game;
-    if (!g || this.over) return;
+    if (!g) return;
+    if (this.busy) {
+      if ((this.busyFor += dt) > STUCK) this.done();
+      return;                            // no timer runs while cards are moving
+    }
+    if (this.over) return;
     const waiting = g.phase === 'uno' || g.turn === 'brain';
     if (!waiting || (this.wait -= dt) > 0) return;
     if (g.phase === 'uno') {
@@ -60,27 +74,64 @@ export class UnoMatch {
     } else if (g.phase === 'challenge') {
       this.#act((x) => (this.opponent.challenges(x.viewFor('brain')) ? x.challenge('brain') : x.accept('brain')));
     } else {
-      const choice = this.opponent.choose(g.viewFor('brain'));
-      this.#act((x) => (choice ? x.play('brain', choice.id, choice.color) : x.phase === 'drawn' ? x.pass('brain') : x.draw('brain')));
+      this.#act((x) => {
+        const choice = this.opponent.choose(x.viewFor('brain'));
+        // His choice is only a request. If the engine refuses it, he draws instead.
+        if (choice && x.play('brain', choice.id, choice.color)) return true;
+        if (x.phase === 'void') return false;
+        return x.phase === 'drawn' ? x.pass('brain') : x.draw('brain');
+      });
     }
   }
 
   #act(action) {
     const g = this.game;
-    if (!g || this.over || !action(g)) return false;
+    if (!g || this.busy || this.over) return false;
+    const done = action(g);
+    if (g.fault) {                        // the engine undid it and voided the round
+      this.log = describe(g.events);
+      this.#present(g.events, null);
+      return false;
+    }
+    if (!done) return false;
     let events = g.events;
     // He says «أونو» as he puts the card down, unless this is a time he forgets.
-    if (g.phase === 'uno' && g.uno.by === 'brain' && this.opponent.remembersUno()) {
-      g.declare('brain');
+    if (g.phase === 'uno' && g.uno.by === 'brain' && this.opponent.remembersUno() && g.declare('brain')) {
       events = [...events, ...g.events];
     }
     if (g.phase === 'over') this.score[g.winner]++;
     const reaction = this.#reaction(events);
-    this.wait = g.phase === 'uno' ? UNO_WINDOW : reaction.spoken ? AFTER_REMARK : THINK;
-    this.log = describe(events) || this.log;
-    this.hooks.changed(this);          // first, so the Brain knows whose turn it is
-    if (reaction.event) this.hooks.emit(reaction.event);
+    this.wait = g.phase === 'uno' ? UNO_WINDOW : Math.max(this.#think(g), reaction.spoken ? AFTER_REMARK : 0);
+    this.log = describe(events);
+    this.#present(events, reaction.event);
     return true;
+  }
+
+  #think(g) {
+    const [low, high] = THINK;
+    const options = g.turn === 'brain' ? Math.min(4, g.playable('brain').length) : 0;
+    return low + (high - low) * (options * 0.18 + this.jitter() * 0.28);
+  }
+
+  // The state has already changed; now it is shown, and only then does he react.
+  #present(events, reaction) {
+    const token = ++this.token;
+    this.busy = true;
+    this.busyFor = 0;
+    this.done = () => {
+      if (token !== this.token || !this.busy) return;
+      this.busy = false;
+      this.hooks.changed(this);
+      if (reaction) this.hooks.emit(reaction);
+    };
+    this.hooks.changed(this);          // first, so the Brain knows whose turn it is
+    if (this.hooks.present) this.hooks.present(events, this.done);
+    else this.done();
+  }
+
+  #interrupt() {
+    this.token++;
+    this.busy = false;
   }
 
   // One action, at most one reaction: the most important thing that really happened.
@@ -113,16 +164,23 @@ const NAMES = { r: 'الأحمر', y: 'الأصفر', g: 'الأخضر', b: 'ا�
 export const COLOR_NAMES = NAMES;
 const cards = (n) => (n === 1 ? 'بطاقة' : n === 2 ? 'بطاقتين' : `${n} بطاقات`);
 
-// A short factual line for the panel.
+// What happened, in words: always replaces the line before.
 export function describe(events) {
-  return events.map((e) => {
+  const lines = events.map((e, i) => {
     const me = e.who === 'player';
+    if (e.type === 'play') return `${me ? 'لعبتَ' : 'لعب العقل'} ${cardName(e.card)}${e.card.color ? '' : ` · اللون الآن ${NAMES[e.color]}`}`;
     if (e.type === 'draw') return e.count ? `${me ? 'سحبتَ' : 'سحب العقل'} ${cards(e.count)}` : 'لا بطاقات للسحب';
     if (e.type === 'uno') return `${me ? 'قلتَ' : 'قال العقل'}: أونو!`;
     if (e.type === 'caught') return me ? 'نسيتَ «أونو»' : 'أمسكتَ العقل';
-    if (e.type === 'challenge') return e.legal ? 'التحدي فشل: اللعبة قانونية' : 'التحدي نجح: كانت خدعة';
+    if (e.type === 'challenge') {
+      const who = me ? 'تحدّيتَ' : 'تحدّاك العقل';
+      return e.legal ? `${who}: اللعبة كانت قانونية` : `${who}: كانت خدعة`;
+    }
     if (e.type === 'skip') return me ? 'ضاع دورك' : 'ضاع دور العقل';
-    if (e.type === 'play' && !e.card.color) return `اللون الآن ${NAMES[e.color]}`;
+    if (e.type === 'pass') return me ? 'احتفظتَ بالبطاقة' : 'احتفظ العقل بالبطاقة';
+    if (e.type === 'win') return me ? 'فزتَ بالجولة!' : 'فاز العقل بالجولة';
+    if (e.type === 'void') return 'حدث خلل في البطاقات، فأُلغيت الجولة ولم تُحسب';
     return '';
-  }).filter(Boolean).join(' · ');
+  });
+  return lines.filter(Boolean).join(' · ');
 }

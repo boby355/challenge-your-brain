@@ -8,7 +8,7 @@ export const GAMES = [{ name: 'إكس أو', id: 'tictactoe', ready: true }, { n
 // `games` holds what can be played: { id: { panel, start(), stop(), over } }.
 export function setupCards({ behavior, games, onMatch, onChat }) {
   const $ = (id) => document.getElementById(id);
-  const cards = Object.fromEntries(['brain', 'games', 'settings', 'confirm', 'chat'].map((n) => [n, $(`card-${n}`)]));
+  const cards = Object.fromEntries(['brain', 'games', 'settings', 'confirm', 'chat', 'colors', 'help'].map((n) => [n, $(`card-${n}`)]));
   const hint = $('hint');
   let playing = null;           // the id of the game on the table
   let shown = null;

@@ -129,7 +129,8 @@ try {
     },
   });
   ticPanel = createPanel(match);
-  const uno = createUno({ scene, behavior, emit, reducedMotion, active: () => cards?.screens.current === 'match' });
+  const uno = createUno({ scene, camera, canvas: renderer.domElement, behavior, emit, reducedMotion,
+    active: () => cards?.screens.current === 'match', screens: { open: (name) => cards.screens.open(name) } });
   const games = {
     tictactoe: { panel: document.getElementById('card-match'), start: () => match.newRound(), stop: () => match.stop(),
       get over() { return match.phase === 'over'; } },
@@ -203,7 +204,8 @@ try {
       // The board only listens once the camera has arrived and no question is open.
       if (cell !== null && cards.screens.current === 'match' && !camera.userData.moving()) match.tap(cell);
       else if (cell === null && ray.intersectObject(brain, true).length) behavior.emit('tap');
-      if (cards.screens.current === 'settings') cards.close();
+      else if (cards.playing === 'uno' && cards.screens.current === 'match' && uno.pickPile(ray)) uno.draw();
+      if (['settings', 'colors', 'help'].includes(cards.screens.current)) cards.close();
     } else if (cards.screens.current === 'chat') {
       // Only the chat's own button leaves it; a touch on him gets a look.
       if (ray.intersectObject(brain, true).length) behavior.emit('tap');
