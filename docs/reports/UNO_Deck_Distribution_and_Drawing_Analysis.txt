@@ -1,0 +1,255 @@
+UNO DECK, DISTRIBUTION AND DRAWING ANALYSIS
+Challenge Your Brain - 29 December 2026
+Code analysed: commit dc5dd70. No game code or rule was changed for this report.
+
+
+SUMMARY
+- Dealing is uniformly random: every card has the same chance of reaching a hand.
+- Drawing follows the approved rules. I found no path that makes anyone draw twice or
+  take a penalty twice.
+- ONE UNINTENDED BIAS FOUND: the first card of the draw pile is an action or wild card
+  in 50.7% of rounds, instead of the 29.6% a fair pile would give.
+- The Brain's card choice does not measurably enlarge your hand (11.30 cards drawn per
+  round against the current Brain, 11.40 against a Brain choosing at random).
+- Large hands do happen by chance: in the careful-player simulation you reach 15 or more
+  cards in about 1 round in 90.
+- Drawing when you did not have to is expensive.
+
+Limit of this analysis: the game keeps no history, so I cannot see your own rounds.
+The "players" below are computer strategies, not a model of how you actually play.
+
+
+1. INITIAL DECK DISTRIBUTION  (src/games/uno/rules.js)
+
+Creating the 108 cards (makeDeck)
+  For each colour (red, yellow, green, blue):
+    one 0; two each of 1-9, Skip, Reverse, Draw Two  = 25 cards
+  Plus 4 Wild and 4 Wild Draw Four.
+  Total 4 x 25 + 8 = 108: 76 number cards, 32 action/wild cards.
+  The cards are created once, frozen, and each has a unique id (0-107).
+
+Shuffling
+  Each round copies the 108 cards and applies a Fisher-Yates shuffle, the standard
+  unbiased method. The random numbers come from a small seeded generator (mulberry32).
+  The seed is a 32-bit number taken from the browser's Math.random.
+
+Dealing
+  One card at a time, alternating, starter first, until each has 7, taken from the top
+  of the shuffled deck. The first round after opening the page starts with you; the
+  starter then alternates. Leaving an unfinished round does not pass the start on.
+
+First face-up card
+  The game takes the first NUMBER card found from the top of the remaining pile
+  (approved rule: the first discard is a number).
+
+Is it genuinely random?
+  - It is pseudo-random, not physically random. There are at most about 4.3 billion
+    different deals, far fewer than all possible orders of 108 cards. For a casual game
+    against a computer this is not noticeable. It is not suitable for gambling.
+  - Test, 200,000 deals: each card reached your hand in 6.3%-6.6% of deals (ideal 6.5%).
+    Chi-square 96.6 with 107 degrees of freedom (values up to 132.1 are normal at the 5%
+    level). No sign of bias in the deal. Nothing favours either side.
+
+The bias in the draw pile (unintended)
+  When looking for the first number card, any action or wild card lying ABOVE it stays on
+  top of the draw pile. So whenever the top card after dealing is an action or wild card,
+  it remains the next card to be drawn, and when it is a number it is turned up instead.
+    1st card of the draw pile is action/wild:  50.7%  (fair: 29.6%)
+    2nd card:                                  35.6%
+  Effect: the first card drawn in a round is much more often a special card. It applies
+  to whoever draws first, either side. It does not make anyone draw more.
+
+
+2. DRAWING SYSTEM
+
+When you must draw
+  Only when it is your turn and you hold no playable card. A card is playable if it
+  matches the current colour, or the number/symbol of the top card, or is a Wild or
+  Wild Draw Four. The game does not draw for you; you press "draw" or tap the pile.
+
+Drawing although you can play
+  Allowed (approved rule), once per turn, one card.
+
+After drawing
+  - Playable card: you may play it or keep it. No other card may be played that turn.
+  - Unplayable card: your turn ends at once, even if you held another playable card
+    when you chose to draw.
+  There is no "draw until you can play". A second draw in the same turn is refused by the
+  engine.
+
+Penalties (there is no stacking)
+  +2            The other side takes 2 and loses the turn.
+  +4 accepted   You take 4 and lose the turn.
+  +4 challenged, it was a bluff (they held the previous colour)
+                The one who played it takes 4; the challenger plays.
+  +4 challenged, it was honest
+                The challenger takes 6 and loses the turn.
+  Forgot UNO    2 cards, if the other side catches it within 4 seconds. The Brain always
+                catches you after 4 seconds of silence. The Brain himself forgets exactly
+                every third time, so it can be predicted.
+  Last card     A final +2 or +4 is still taken by the loser before the round ends.
+  With one card left, the effect of the card (+2, +4, skip) applies after the UNO window.
+
+Empty draw pile
+  When the pile runs out, even in the middle of a penalty, every face-up card except the
+  top one is shuffled into a new pile. If there were still not enough cards (all the rest
+  in hands), the player would get fewer. This never happened in 100,000 simulated rounds.
+
+
+3. FAIRNESS AND BALANCE
+
+Difficult starting hands (200,000 deals, against the first face-up card)
+  No playable card at all                4.2%   (about 1 in 24)
+  One playable card or none             21.8%
+  No Wild and no Wild Draw Four         57.5%
+  Six or more cards of one colour        0.2%
+  Only one colour                        0.1%
+  Two or more Wild Draw Fours            2.1%
+  Difficult hands are possible and are a normal property of 7 random cards. Both sides
+  face the same odds.
+
+Repeated drawing turns
+  Yes, by chance. A "run" here means draws by choice or necessity with no card played in
+  between. In 95% of rounds your longest run is 5 or fewer (6 in scenario D); the longest seen was 13.
+  It happens because one draw ends the turn and the drawn card often does not match.
+
+Unintended extra drawing
+  None found in the engine. Three things in the SCREEN design could lead to drawing more
+  than you wanted. They come from reading the code; I have not measured whether they
+  happen to you:
+  - Drawing takes ONE tap (button or pile), while playing takes two. Tapping the pile by
+    accident draws even if you hold a playable card. (Pile tapping is new in this version.)
+  - Nothing warns you when you draw although you can play.
+  - With a large hand, a playable card can be scrolled out of sight. It is not dimmed,
+    but you have to scroll to see it.
+
+Does the Brain's strategy cause your large hand?
+  He never sees your cards. He prefers his strongest colour, keeps wilds, and turns to
+  attack cards when you have 2 or fewer. Replacing him with a Brain that plays a random
+  legal card barely changes what you draw (11.30 -> 11.40 per round).
+  He does challenge your +4 whenever you hold 5 or more cards. If your +4 is honest this
+  costs HIM 6 instead of 4.
+  He never bluffs, so challenging HIS +4 always costs you 6 instead of 4. A player who
+  always challenges draws about 1 card more per round and reaches 15+ cards five times as
+  often (5.6% against 1.1%).
+
+
+4. TESTING
+
+Method
+  Script: docs/reports/uno-analysis.mjs. It plays complete rounds through the game's real
+  match and rule code, including the real Brain, his thinking turns, the UNO window and
+  penalties. No screen or animation. 20,000 rounds per scenario, 100,000 in total.
+  Run it with: node docs/reports/uno-analysis.mjs 20000
+
+Scenarios
+  A  careful: plays like the Brain, never bluffs, never challenges, always says UNO
+  B  casual: random legal card (may bluff), challenges half the time, forgets UNO 25%
+  C  like A, but always challenges
+  D  like A, but draws by choice on 20% of turns
+  E  A against a Brain that plays random legal cards
+
+Cards drawn per round, average (you / Brain)
+        total            forced        by choice     +2            +4 accepted
+  A   11.30 / 12.56   6.23 / 6.02    0    / 0     2.25 / 2.36   2.82 / 1.88
+  B   14.82 / 13.10   6.93 / 7.21    0    / 0     2.48 / 2.63   1.67 / 1.40
+  C   12.37 / 12.87   5.91 / 6.11    0    / 0     2.26 / 2.48   0.26 / 1.86
+  D   17.81 / 17.93   6.72 / 9.12    4.26 / 0     3.04 / 3.06   3.80 / 2.20
+  E   11.40 / 12.91   6.30 / 6.30    0    / 0     2.26 / 2.41   2.84 / 1.85
+
+        challenge lost   bluff caught    forgot UNO      rounds with a penalty   penalties/round
+  A     0    / 1.13       0    / 0        0    / 1.18       74.1% / 86.1%          1.87 / 2.43
+  B     2.02 / 1.17       0.88 / 0        0.85 / 0.69       85.2% / 78.3%          2.68 / 2.21
+  C     3.94 / 1.21       0    / 0        0    / 1.20       74.1% / 86.4%          1.89 / 2.51
+  D     0    / 1.79       0    / 0        0    / 1.77       82.1% / 88.6%          2.53 / 3.26
+  E     0    / 1.22       0    / 0        0    / 1.12       74.1% / 86.5%          1.87 / 2.43
+
+Results (your win rate)
+  A 59.7%   B 40.1%   C 58.9%   D 40.3%   E 62.4%
+  The starter won 50.2%-51.6%, so starting matters little.
+
+Spread and extremes (you)
+        median   95th    99th    most drawn    largest hand    reached 15+ cards
+  A        9      32      47         101              22              1.1%
+  B       12      39      59         196              27              6.0%
+  C       10      34      51         115              28              5.6%
+  D       14      48      73         153              24              4.7%
+  E        9      32      47         131              21              1.3%
+  A typical round has about 48 actions; 1 in 100 passes 176; the longest had 664
+  (scenario B), where both sides drew close to 200 cards through repeated reshuffles.
+  These are very long rounds, not faults: 0 integrity failures, 0 unfinished rounds,
+  0 empty draws in all 100,000 rounds.
+
+
+5. RECOMMENDATIONS
+
+Is the system fair and working as intended?
+  Rules and drawing: yes, they behave as approved, and they are the same for both sides.
+  Dealing: fair. Draw pile at the start of a round: NOT as intended (the bias above).
+  Difficulty: the current Brain is not stacked against you. A careful player wins about
+  60%. A careless one (random play, or often drawing by choice) wins about 40%.
+
+Suggested, only with your approval
+  1. Fix the first-card bias (supported by the measurement). After choosing the face-up
+     number, do not leave the skipped special cards on top: for example, put each one back
+     at a random position before looking again. No rule changes.
+  2. Only if you have been drawing by mistake: make tapping the pile ask for a second tap,
+     or point out that you have a playable card. Scenario D shows that extra draws are
+     costly; it does not show that they happen to you.
+  3. Challenging the Brain is always a bad choice today. The bluffing proposal you are
+     considering would fix that. No change needed to the draw system.
+
+Not recommended
+  Changing the deal or the penalties, or giving either side "better" cards. The tests give
+  no reason to.
+
+
+APPENDIX: RAW SIMULATION OUTPUT
+DEAL n=200000: chance per card min 6.3% max 6.6% (ideal 6.5%), chi-square 96.6 (df 107; 5% limit 132.1)
+START HAND: no playable 4.2%, at most one 21.8%, no wild 57.5%, no number card 0.0%, max wilds seen 5, 6+ of one colour 0.2%, one colour only 0.1%, two+ Wild Draw Four 2.1%
+TOP OF DRAW PILE is action/wild: 1st card 50.7%, 2nd card 35.6% (expected for a fair pile 29.6%)
+
+SCENARIO A careful (Brain-like play, never challenges): 20000 rounds, player wins 59.7%, reshuffle in 1.2%, empty draws 0, unfinished 0, faults 0, starter wins 50.8%, actions per round avg 48.33 p99 176 max 365
+  player drawn/round 11.30 (median 9, p95 32, p99 47, max 101) | forced 6.23, voluntary 0.00, plus2 2.25, plus4 2.82, challengeWrong 0.00, bluffCaught 0.00, uno 0.00
+         rounds with a penalty 74.1%, penalties/round 1.87 | largest hand avg 8.39 p95 12 p99 15 max 22 | 15+ cards in 1.1% | longest run of own draws without playing p95 5 max 12
+  brain  drawn/round 12.56 (median 10, p95 34, p99 50, max 107) | forced 6.02, voluntary 0.00, plus2 2.36, plus4 1.88, challengeWrong 1.13, bluffCaught 0.00, uno 1.18
+         rounds with a penalty 86.1%, penalties/round 2.43 | largest hand avg 8.71 p95 13 p99 16 max 22 | 15+ cards in 2.1% | longest run of own draws without playing p95 5 max 12
+  extreme: seed 611260022, player started, player drew 101, Brain drew 107, 365 actions, player won
+  extreme: seed 4179890567, brain started, player drew 88, Brain drew 88, 319 actions, player won
+  extreme: seed 3653308149, player started, player drew 88, Brain drew 82, 298 actions, brain won
+
+SCENARIO B casual (random legal card, challenges 50%, forgets UNO 25%): 20000 rounds, player wins 40.1%, reshuffle in 2.1%, empty draws 0, unfinished 0, faults 0, starter wins 51.6%, actions per round avg 54.25 p99 203 max 664
+  player drawn/round 14.82 (median 12, p95 39, p99 59, max 196) | forced 6.93, voluntary 0.00, plus2 2.48, plus4 1.67, challengeWrong 2.02, bluffCaught 0.88, uno 0.85
+         rounds with a penalty 85.2%, penalties/round 2.68 | largest hand avg 9.45 p95 15 p99 18 max 27 | 15+ cards in 6.0% | longest run of own draws without playing p95 5 max 13
+  brain  drawn/round 13.10 (median 10, p95 36, p99 56, max 185) | forced 7.21, voluntary 0.00, plus2 2.63, plus4 1.40, challengeWrong 1.17, bluffCaught 0.00, uno 0.69
+         rounds with a penalty 78.3%, penalties/round 2.21 | largest hand avg 8.78 p95 13 p99 16 max 23 | 15+ cards in 2.8% | longest run of own draws without playing p95 6 max 12
+  extreme: seed 2108511380, brain started, player drew 196, Brain drew 185, 664 actions, player won
+  extreme: seed 216143160, player started, player drew 122, Brain drew 101, 372 actions, brain won
+  extreme: seed 4211353971, brain started, player drew 120, Brain drew 114, 403 actions, brain won
+
+SCENARIO C careful but always challenges: 20000 rounds, player wins 58.9%, reshuffle in 1.5%, empty draws 0, unfinished 0, faults 0, starter wins 51.1%, actions per round avg 49.08 p99 179 max 414
+  player drawn/round 12.37 (median 10, p95 34, p99 51, max 115) | forced 5.91, voluntary 0.00, plus2 2.26, plus4 0.26, challengeWrong 3.94, bluffCaught 0.00, uno 0.00
+         rounds with a penalty 74.1%, penalties/round 1.89 | largest hand avg 9.28 p95 15 p99 18 max 28 | 15+ cards in 5.6% | longest run of own draws without playing p95 5 max 13
+  brain  drawn/round 12.87 (median 10, p95 34, p99 51, max 125) | forced 6.11, voluntary 0.00, plus2 2.48, plus4 1.86, challengeWrong 1.21, bluffCaught 0.00, uno 1.20
+         rounds with a penalty 86.4%, penalties/round 2.51 | largest hand avg 8.73 p95 13 p99 15 max 22 | 15+ cards in 2.1% | longest run of own draws without playing p95 5 max 11
+  extreme: seed 2554596184, brain started, player drew 115, Brain drew 125, 414 actions, player won
+  extreme: seed 3360613084, brain started, player drew 103, Brain drew 102, 364 actions, brain won
+  extreme: seed 4162098673, player started, player drew 102, Brain drew 102, 349 actions, brain won
+
+SCENARIO D careful but draws by choice on 20% of turns: 20000 rounds, player wins 40.3%, reshuffle in 5.5%, empty draws 0, unfinished 0, faults 0, starter wins 50.2%, actions per round avg 67.69 p99 264 max 540
+  player drawn/round 17.81 (median 14, p95 48, p99 73, max 153) | forced 6.72, voluntary 4.26, plus2 3.04, plus4 3.80, challengeWrong 0.00, bluffCaught 0.00, uno 0.00
+         rounds with a penalty 82.1%, penalties/round 2.53 | largest hand avg 9.51 p95 14 p99 17 max 24 | 15+ cards in 4.7% | longest run of own draws without playing p95 6 max 13
+  brain  drawn/round 17.93 (median 14, p95 50, p99 77, max 159) | forced 9.12, voluntary 0.00, plus2 3.06, plus4 2.20, challengeWrong 1.79, bluffCaught 0.00, uno 1.77
+         rounds with a penalty 88.6%, penalties/round 3.26 | largest hand avg 8.95 p95 13 p99 16 max 22 | 15+ cards in 2.5% | longest run of own draws without playing p95 6 max 13
+  extreme: seed 2490125008, player started, player drew 153, Brain drew 159, 540 actions, brain won
+  extreme: seed 1638416482, player started, player drew 147, Brain drew 151, 525 actions, brain won
+  extreme: seed 2365605916, player started, player drew 141, Brain drew 153, 524 actions, brain won
+
+SCENARIO E careful player against a Brain that picks legal cards at random: 20000 rounds, player wins 62.4%, reshuffle in 1.2%, empty draws 0, unfinished 0, faults 0, starter wins 51.2%, actions per round avg 49.06 p99 179 max 486
+  player drawn/round 11.40 (median 9, p95 32, p99 47, max 131) | forced 6.30, voluntary 0.00, plus2 2.26, plus4 2.84, challengeWrong 0.00, bluffCaught 0.00, uno 0.00
+         rounds with a penalty 74.1%, penalties/round 1.87 | largest hand avg 8.59 p95 13 p99 15 max 21 | 15+ cards in 1.3% | longest run of own draws without playing p95 5 max 13
+  brain  drawn/round 12.91 (median 10, p95 34, p99 51, max 138) | forced 6.30, voluntary 0.00, plus2 2.41, plus4 1.85, challengeWrong 1.22, bluffCaught 0.00, uno 1.12
+         rounds with a penalty 86.5%, penalties/round 2.43 | largest hand avg 8.80 p95 13 p99 16 max 23 | 15+ cards in 2.2% | longest run of own draws without playing p95 5 max 13
+  extreme: seed 3922710960, player started, player drew 131, Brain drew 138, 486 actions, player won
+  extreme: seed 1495544553, brain started, player drew 96, Brain drew 104, 369 actions, brain won
+  extreme: seed 3446364043, player started, player drew 91, Brain drew 95, 330 actions, brain won
