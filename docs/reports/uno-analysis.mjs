@@ -42,7 +42,7 @@ const max = (list) => list.reduce((m, x) => Math.max(m, x), 0);
     if (!/^\d$/.test(g.deck.at(-2).value)) secondDraw++;
   }
   console.log(`START HAND: no playable ${pct(none, n)}, at most one ${pct(one, n)}, no wild ${pct(noWild, n)}, no number card ${pct(noNumber, n)}, max wilds seen ${max(wilds)}, 6+ of one colour ${pct(sixOfColour, n)}, one colour only ${pct(oneColour, n)}, two+ Wild Draw Four ${pct(twoFour, n)}`);
-  console.log(`TOP OF DRAW PILE is action/wild: 1st card ${pct(firstDraw, n)}, 2nd card ${pct(secondDraw, n)} (expected for a fair pile ${pct(32, 108)})`);
+  console.log(`TOP OF DRAW PILE is action/wild: 1st card ${pct(firstDraw, n)}, 2nd card ${pct(secondDraw, n)} (expected for a fair pile with one number turned up ${pct(32, 107)})`);
 }
 
 // ---- 2. complete rounds ----

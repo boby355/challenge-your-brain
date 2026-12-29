@@ -1,6 +1,8 @@
 UNO DECK, DISTRIBUTION AND DRAWING ANALYSIS
 Challenge Your Brain - 29 December 2026
 Code analysed: commit dc5dd70. No game code or rule was changed for this report.
+UPDATE: the draw-pile bias found here has since been corrected - see section 6.
+Sections 1-5 and the appendix describe the game BEFORE the correction.
 
 
 SUMMARY
@@ -204,7 +206,50 @@ Not recommended
   no reason to.
 
 
-APPENDIX: RAW SIMULATION OUTPUT
+6. CORRECTION OF THE FIRST-CARD BIAS (29 December 2026)
+
+Change (src/games/uno/rules.js, round setup only)
+  The first number card from the top is turned up, as before. Any action or wild cards
+  passed over on the way are now put back at random places in the draw pile instead of
+  staying on top. No rule, penalty, deal, drawing rule, Brain strategy or control changed.
+
+Correct fair value
+  This report gave 29.6% (32 of 108) as the fair figure. The exact value for the pile
+  after a number card has been turned up is 32 of 107, or 29.9%. The difference comes
+  from that one number card having left the deck.
+
+Old code against new code, 200,000 identical seeds
+  Both hands identical                       200,000 of 200,000
+  Face-up card and colour identical          200,000
+  Starter and phase identical                200,000
+  Same cards in the draw pile                200,000
+  Draw pile order identical                  141,236 (includes all 99,001 deals where
+                                             nothing had to be passed over)
+  Integrity failures                         0
+  Only the order of the draw pile differs, and only when a special card was on top.
+
+Draw pile after the correction (200,000 deals)
+                      before     after     fair
+  1st card special    50.7%      29.9%     29.9%
+  2nd card special    35.6%      30.0%     29.9%
+
+Complete rounds, before -> after (20,000 per scenario)
+        your win rate     your draws/round    your rounds with a penalty
+  A     59.7 -> 59.8%     11.30 -> 11.14      74.1 -> 72.7%
+  B     40.1 -> 40.1%     14.82 -> 14.58      85.2 -> 83.9%
+  C     58.9 -> 58.8%     12.37 -> 12.28      74.1 -> 72.8%
+  D     40.3 -> 40.0%     17.81 -> 17.58      82.1 -> 81.4%
+  E     62.4 -> 61.5%     11.40 -> 11.28      74.1 -> 72.5%
+  Win rates are essentially unchanged. Rounds with a penalty fell by 1-2 points for both
+  sides: an early +2 or +4 is now drawn less often, which is expected from the fix.
+  The deal and starting-hand figures are identical. 0 faults and 0 unfinished rounds.
+
+Tests
+  83 of 83 logic tests pass. One is new: it checks the share of special cards at several
+  depths of the starting pile. It fails on the old code (50.3% at the first card).
+
+
+APPENDIX: RAW SIMULATION OUTPUT (before the correction)
 DEAL n=200000: chance per card min 6.3% max 6.6% (ideal 6.5%), chi-square 96.6 (df 107; 5% limit 132.1)
 START HAND: no playable 4.2%, at most one 21.8%, no wild 57.5%, no number card 0.0%, max wilds seen 5, 6+ of one colour 0.2%, one colour only 0.1%, two+ Wild Draw Four 2.1%
 TOP OF DRAW PILE is action/wild: 1st card 50.7%, 2nd card 35.6% (expected for a fair pile 29.6%)

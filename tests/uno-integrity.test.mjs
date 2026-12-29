@@ -203,3 +203,14 @@ test('the message always describes the newest action', () => {
   assert.ok(m.log.length);
   assert.equal(describe([]), '');
 });
+
+test('the draw pile starts unbiased: skipped special cards do not stay on top', () => {
+  const rounds = 20000, depths = [0, 1, 2, 5, 40], special = depths.map(() => 0);
+  for (let seed = 1; seed <= rounds; seed++) {
+    const g = new UnoGame({ seed });
+    assert.match(g.top.value, /^\d$/);
+    depths.forEach((d, i) => { if (!/^\d$/.test(g.deck.at(-1 - d).value)) special[i]++; });
+  }
+  // 108 - 14 dealt - 1 turned up: each place in the pile is special 29.9% of the time.
+  special.forEach((n, i) => assert.ok(Math.abs(n / rounds - 0.299) < 0.012, `card ${depths[i] + 1}: ${n / rounds}`));
+});

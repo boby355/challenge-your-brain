@@ -81,9 +81,13 @@ export class UnoGame {
     this.deck = shuffle([...DECK], this.rng);       // the draw pile, top at the end
     this.hands = { player: [], brain: [] };
     for (let i = 0; i < HAND; i++) for (const who of [starter, other(starter)]) this.hands[who].push(this.deck.pop());
+    // The first number from the top is turned up. Cards passed over go back at random
+    // places: left on top, they would make the first draw unfairly often a special card.
     let at = this.deck.length - 1;
     while (!/^[0-9]$/.test(this.deck[at].value)) at--;
-    this.discard = this.deck.splice(at, 1);
+    const passed = this.deck.splice(at + 1);
+    this.discard = [this.deck.pop()];
+    for (const card of passed) this.deck.splice(Math.floor(this.rng() * (this.deck.length + 1)), 0, card);
     this.color = this.discard[0].color;
     this.turn = starter;
     this.phase = 'play';
