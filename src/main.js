@@ -199,6 +199,7 @@ try {
     const r = renderer.domElement.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1,
       1 - ((e.clientY - r.top) / r.height) * 2), camera);
+    if (chess) return chess.tap(ray);
     if (cards.playing) {
       const cell = cards.playing === 'tictactoe' ? board.pick(ray) : null;
       // The board only listens once the camera has arrived and no question is open.
@@ -233,19 +234,27 @@ try {
     openDebug({ face, behavior, bubble, motion, lights, renderer, game: { face, behavior, camera, brain, character, motion, cards, match, board, uno } });
   }
 
+  // Hidden chess layout preview (stage 2): loaded only at this address.
+  let chess = null;
+  if (new URLSearchParams(location.search).has('chess-preview')) {
+    const { createChessPreview } = await import('./games/chess/preview.js');
+    chess = createChessPreview({ scene, camera, renderer, brain, character, face, feet,
+      brainScale: BRAIN.scale, brainZ: BRAIN.z, reducedMotion });
+    window.chessPreview = chess;
+  }
+
   const clock = new THREE.Timer();
   clock.connect(document);            // no time jump after switching apps
   let arrived = false;
   renderer.setAnimationLoop(() => {
     clock.update();
     if (display.paused) return;          // behind the rotate screen nothing happens
-    if (!arrived) {
+    if (!arrived && !chess) {
       arrived = true;
       behavior.emit('arrive');           // greet only once the player can see it
     }
     const ms = Math.min(clock.getDelta(), 0.5) * 1000;   // waiting time stays honest on slow phones
-    behavior.update(ms);
-    bubble.update(ms);
+    if (!chess) { behavior.update(ms); bubble.update(ms); }
     face.update(Math.min(ms, 100));
     camera.userData.update(Math.min(ms, 100));
     if (cards.screens.current === 'match') match.update(ms);
@@ -261,6 +270,7 @@ try {
     brain.position.set(0, pose.y, BRAIN.z + pose.z);
     brain.rotation.set(pose.rx, pose.ry, pose.rz);
     brain.scale.set(2 - pose.sy, pose.sy, 2 - pose.sy);
+    chess?.update(Math.min(ms, 100));
     renderer.render(scene, camera);
   });
   document.getElementById('hint').hidden = false;
