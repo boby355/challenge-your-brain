@@ -7,6 +7,10 @@ import { readTap, squareName } from './tap.js';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR';
 const MIDDLE = 'r1bq1rk1/pp2bppp/2n1pn2/3p4/2PP4/2N1PN2/PP2BPPP/R1BQ1RK1';
+// All six kinds in both colours, scattered, for telling them apart.
+const MIXED = '1k2r3/p2q1n2/2b2Q2/1N2P1r1/3B2p1/1pR2b2/4n1P1/2K1R1B1';
+const NAMES = { k: 'الملك', q: 'الوزير', r: 'الرخ', b: 'الفيل', n: 'الحصان', p: 'البيدق' };
+const ASKED = 12;                       // each kind twice
 const ROUND = 16;                       // squares asked for in one touch test
 const GLIDE = 900;
 const { degToRad, lerp, smoothstep } = THREE.MathUtils;
@@ -43,7 +47,7 @@ export function createChessPreview({ scene, camera, renderer, brain, character, 
     <div class="cp" id="cp-right">
       <div id="cp-layouts">${Object.keys(LAYOUTS).map((k) => `<button data-layout="${k}">${k}</button>`).join('')}</div>
       <p id="cp-name"></p><p id="cp-size"></p>
-      <button id="cp-test">اختبار اللمس</button>
+      <div class="cp-pair"><button id="cp-test">اختبار اللمس</button><button id="cp-kinds">اختبار القطع</button></div>
       <p id="cp-say" role="status">المس أي مربع.</p>
       <p id="cp-scores"></p>
     </div>
@@ -130,7 +134,7 @@ export function createChessPreview({ scene, camera, renderer, brain, character, 
     const corners = (b) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) =>
       new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z));
     // The face box has a clear margin around the drawn features.
-    if (beside) points.push(...outline(), new THREE.Vector3(0, TOP + 1.8 * square, z - 3.5 * square));
+    if (beside) points.push(...outline(), new THREE.Vector3(0, TOP + 1.75 * square, z - 3.85 * square));
     else points.push(...corners(faceBox.clone().expandByScalar(L.keep === 'face' ? -0.02 : 0.02)));
     const middleOf = all.getCenter(new THREE.Vector3());
     if (L.keep === 'whole') points.push(new THREE.Vector3(0, all.max.y, middleOf.z),
@@ -199,6 +203,7 @@ export function createChessPreview({ scene, camera, renderer, brain, character, 
   }
 
   function show(instant) {
+    board.look(LAYOUTS[layout].set ?? 'classic');
     size = { width: renderer.domElement.clientWidth, height: renderer.domElement.clientHeight };
     for (const el of root.querySelectorAll('.cp')) el.hidden = !open || hidden;
     $('show').hidden = !open || !hidden;
@@ -222,8 +227,10 @@ export function createChessPreview({ scene, camera, renderer, brain, character, 
     say(`${test.at + 1}/${ROUND}: المس المربع الأصفر`);
   }
   function stopTest(message) {
+    if (test?.kinds) board.show(middle ? MIDDLE : START);
     test = null;
     board.mark('target', null);
+    $('kinds').textContent = 'اختبار القطع';
     $('test').textContent = 'اختبار اللمس';
     if (message) say(message);
     refresh();
@@ -243,6 +250,27 @@ export function createChessPreview({ scene, camera, renderer, brain, character, 
     refresh();
   }
 
+  // "Tap the rook": can the six kinds be told apart?
+  function askKind() { say(`${test.at + 1}/${ASKED}: المس ${NAMES[test.list[test.at]]}`); }
+  function startKinds() {
+    const list = [...'kqrbnpkqrbnp'].sort(() => Math.random() - 0.5);
+    test = { kinds: true, list, at: 0, right: 0, mixedUp: [] };
+    board.show(MIXED);
+    $('kinds').textContent = 'إيقاف';
+    clearMarks();
+    board.mark('target', null);
+    askKind();
+    refresh();
+  }
+  function kindTapped(piece) {
+    const wanted = test.list[test.at];
+    if (piece.type === wanted) test.right++;
+    else test.mixedUp.push(`${NAMES[wanted]}←${NAMES[piece.type]}`);
+    if (++test.at < ASKED) return askKind();
+    const text = `${layout}، القطع: ${test.right}/${ASKED}${test.mixedUp.length ? ` (${test.mixedUp.join('، ')})` : ''}`;
+    stopTest(text);
+  }
+
   function chosen(square) {
     if (!test) return say(`اخترت ${square}`);
     const target = test.list[test.at];
@@ -259,7 +287,9 @@ export function createChessPreview({ scene, camera, renderer, brain, character, 
   function tap(ray) {
     if (!open || progress < 1) return;
     const onBrain = ray.intersectObject(brain, true).length > 0;
-    const piece = ray.intersectObjects(board.pieces(), false)[0]?.object.userData.square ?? null;
+    const touched = ray.intersectObjects(board.pieces(), true)[0]?.object.userData;
+    const piece = touched?.square ?? null;
+    if (test?.kinds) return touched && kindTapped(touched);
     const point = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -TOP), new THREE.Vector3());
     const local = point && board.group.worldToLocal(point);
     const { square, unclear } = readTap(local && { x: local.x + 4, y: local.z + 4 }, squareSize, piece);
@@ -291,7 +321,8 @@ export function createChessPreview({ scene, camera, renderer, brain, character, 
       clearMarks();
       stopTest('المس أي مربع.');
       show();
-    } else if (button === $('test')) test ? stopTest('توقف الاختبار.') : startTest();
+    } else if (button === $('test')) { if (test) stopTest('توقف الاختبار.'); else startTest(); }
+    else if (button === $('kinds')) { if (test) stopTest('توقف الاختبار.'); else startKinds(); }
     else if (button === $('face')) {
       const names = Object.keys(face.config.expressions);
       mood = (mood + 1) % names.length;
@@ -299,6 +330,7 @@ export function createChessPreview({ scene, camera, renderer, brain, character, 
       face.setMood(names[mood]);
       say(`التعبير: ${names[mood]}`);
     } else if (button === $('position')) {
+      if (test?.kinds) return;
       middle = !middle;
       board.show(middle ? MIDDLE : START);
       button.textContent = middle ? 'وضعية البداية' : 'وضعية منتصف المباراة';
@@ -333,6 +365,14 @@ export function createChessPreview({ scene, camera, renderer, brain, character, 
     squareSize,
     get target() { return test?.list[test.at] ?? null; },
     centre(name) { return screenPoint('abcdefgh'.indexOf(name[0]) + 0.5, 8.5 - Number(name[1])); },
+    get wanted() { return test?.kinds ? test.list[test.at] : null; },
+    find(type) { return board.pieces().map((p) => p.userData).filter((d) => d.type === type).map((d) => d.square); },
+    pieceCentre(name) {                  // where a finger naturally lands on the piece there
+      const p = board.pieces().find((q) => q.userData.square === name);
+      const b = new THREE.Box3().setFromObject(p);
+      const v = b.getCenter(new THREE.Vector3()).project(camera);
+      return { x: (v.x + 1) / 2 * size.width, y: (1 - v.y) / 2 * size.height };
+    },
     showPieces(on) { for (const p of board.pieces()) p.visible = on; },
     // Screen boxes of the Brain's face and of every piece, to check nothing covers him.
     boxes() {

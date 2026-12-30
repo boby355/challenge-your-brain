@@ -1,6 +1,7 @@
 // The chess board and its pieces on the table. It only shows what it is told.
 import * as THREE from 'three';
 import { pieceShapes } from './pieces.js';
+import { clearShapes } from './pieces-clear.js';
 
 export const TOP = 0.022;                 // height of the playing surface (metres)
 export const RIM = 0.14;                  // border around the squares, in squares
@@ -34,6 +35,30 @@ export function createChessBoard() {
 
   const shapes = pieceShapes();
   const skins = { w: mat('#fff3d6'), b: mat('#243a5e') };
+  // The clear set: glossier, a second shade of the same colour for the details,
+  // a darker one for cuts, and a soft shadow that lifts each piece off its square.
+  const gloss = (color, shine, glow = '#000000') => new THREE.MeshPhongMaterial({ color, specular: '#8fb4d8', shininess: shine, emissive: glow });
+  const tones = {
+    w: { body: gloss('#f6ead0', 40), detail: gloss('#fffaf0', 60, '#1c1a14'), cut: gloss('#8d7a55', 10), head: gloss('#efe1bf', 20) },
+    b: { body: gloss('#1d3b66', 55), detail: gloss('#3d66a0', 70), cut: gloss('#8fb2e0', 20), head: gloss('#102748', 20) },
+  };
+  const clear = clearShapes();
+  const shade = new THREE.CircleGeometry(0.47, 24).rotateX(-Math.PI / 2);
+  const shadeSkin = new THREE.MeshBasicMaterial({ color: '#06222e', transparent: true, opacity: 0.3, depthWrite: false });
+  let style = 'classic', shown = '';
+
+  function build(type, color) {
+    if (style !== 'clear') return new THREE.Mesh(shapes[type], skins[color]);
+    const piece = new THREE.Group();
+    for (const [part, geometry] of Object.entries(clear[type])) piece.add(new THREE.Mesh(geometry, tones[color][part]));
+    const shadow = new THREE.Mesh(shade, shadeSkin);
+    shadow.position.set(-0.07, 0.006, -0.05);
+    if (type === 'p') shadow.scale.setScalar(0.75);
+    shadow.raycast = () => {};            // never taken for the piece
+    piece.add(shadow);
+    return piece;
+  }
+
   const set = new THREE.Group();
   group.add(set);
 
@@ -41,24 +66,29 @@ export function createChessBoard() {
   return {
     group,
     // position: the first field of a FEN string.
-    show(position) {
+    show(position, look = style) {
+      style = look;
+      shown = position;
       set.clear();
       position.split('/').forEach((line, row) => {
         let col = 0;
         for (const c of line) {
           if (c >= '1' && c <= '8') { col += Number(c); continue; }
           const color = c === c.toUpperCase() ? 'w' : 'b';
-          const piece = new THREE.Mesh(shapes[c.toLowerCase()], skins[color]);
+          const piece = build(c.toLowerCase(), color);
           const square = FILES[col] + (8 - row);
           place(piece, square);
-          if (color === 'b' && c === 'n') piece.rotation.y = Math.PI;
-          piece.userData.square = square;
+          // Black's knight looks the other way. The clear one leans toward the camera, so it is mirrored, not turned.
+          if (color === 'b' && c === 'n') style === 'clear' ? (piece.scale.x = -1) : (piece.rotation.y = Math.PI);
+          piece.traverse((o) => Object.assign(o.userData, { square, type: c.toLowerCase(), color }));
           set.add(piece);
           col++;
         }
       });
     },
     pieces: () => set.children,
+    // Changes the set without changing the position.
+    look(next) { if (next !== style) this.show(shown, next); },
     mark(name, square) {
       marks[name].visible = Boolean(square);
       if (square) place(marks[name], square, name === 'target' ? 0.014 : 0.012);
