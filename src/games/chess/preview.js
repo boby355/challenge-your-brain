@@ -17,6 +17,7 @@ const CSS = `
         overflow-y: auto; font-size: .76rem; line-height: 1.4; text-align: center; }
   .cp button { flex: none; min-height: 44px; padding: 2px 6px; font-size: .78rem; line-height: 1.25; }
   .cp p { margin: 0; padding: 3px 5px; border-radius: 10px; background: #eefbffe6; }
+  .cp p:empty { display: none; }
   .cp [aria-pressed="true"] { background: #35b7cc; }
   .cp-pair { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
   #cp-right { right: var(--safe-r); }
