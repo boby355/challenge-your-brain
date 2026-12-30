@@ -22,7 +22,7 @@ const CSS = `
   .cp-pair { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
   #cp-right { right: var(--safe-r); }
   #cp-left { left: var(--safe-l); }
-  #cp-layouts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+  #cp-layouts { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
   #cp-layouts button { padding: 0; font-size: 1rem; }
   #cp-show, #cp-back { position: fixed; width: 48px; height: 48px; padding: 0; border-radius: 50%; }
   #cp-show { right: calc(4px + var(--safe-r)); top: calc(4px + var(--safe-t)); }
@@ -31,7 +31,8 @@ const CSS = `
   #cp-back { width: auto; border-radius: 12px; padding: 0 12px; left: 50%; top: calc(8px + var(--safe-t)); transform: translateX(-50%); }
 `;
 
-export function createChessPreview({ scene, camera, renderer, brain, character, face, feet, brainScale, brainZ, reducedMotion }) {
+export function createChessPreview({ scene, camera, renderer, brain, character, face, behavior, shadow, feet, brainScale, brainZ, reducedMotion }) {
+  behavior.context = 'match';           // he reacts as in a match: no idle speeches
   const board = createChessBoard();
   scene.add(board.group);
   board.show(START);
@@ -65,22 +66,37 @@ export function createChessPreview({ scene, camera, renderer, brain, character, 
   const keep = () => { try { localStorage.setItem('chess-preview', JSON.stringify(scores)); } catch { /* private mode */ } };
 
   // ---- the view: camera pose + lens, and how the Brain holds himself ----
-  const home = () => ({ eye: camera.position.clone(), turn: camera.quaternion.clone(), lens: lensOf(camera), up: 0, back: 0, shrink: 0, sink: 0 });
+  const home = () => ({ eye: camera.position.clone(), turn: camera.quaternion.clone(), lens: lensOf(camera), up: 0, yaw: 0, x: 0, z: brainZ, shrink: 0, sink: 0 });
   const lensOf = (c) => {
     const m = c.projectionMatrix.elements;          // edges of the picture at distance 1
     return [(m[8] - 1) / m[0], (m[8] + 1) / m[0], (m[9] + 1) / m[5], (m[9] - 1) / m[5]];
   };
   let from = null, to = null, progress = 1, now = null;
 
-  function posture(view) {
-    character.rotation.x = view.up;
+  // `pose` is his own idle movement and gestures, in proportion to his size.
+  function posture(view, pose) {
     const s = 1 - view.shrink;
+    character.rotation.set(view.up, view.yaw, 0);
     character.scale.setScalar(brainScale * s);
-    character.position.set(0, feet * s * Math.cos(view.up) - view.sink, -view.back);
-    brain.position.set(0, 0, brainZ);
-    brain.rotation.set(0, 0, 0);
-    brain.scale.setScalar(1);
+    character.position.set(0, feet * s * Math.cos(view.up) - view.sink, 0);
+    brain.position.set(view.x, (pose?.y ?? 0) * s, view.z + (pose?.z ?? 0) * s);
+    brain.rotation.set(pose?.rx ?? 0, pose?.ry ?? 0, pose?.rz ?? 0);
+    const sy = pose?.sy ?? 1;
+    brain.scale.set(2 - sy, sy, 2 - sy);
+    shadow.position.set(view.x, 0.002, view.z + 0.02 * s);
+    shadow.scale.setScalar(s);
     brain.updateMatrixWorld(true);
+  }
+
+  // Points on the Brain's real surface, not the corners of a box around him.
+  function outline() {
+    const points = [];
+    brain.traverse((o) => {
+      const at = o.isMesh && o.visible && o.geometry.attributes.position;
+      if (!at) return;
+      for (let i = 0; i < at.count; i += 7) points.push(new THREE.Vector3().fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld));
+    });
+    return points;
   }
 
   // Finds the camera that shows the board as large as possible while keeping the
@@ -88,25 +104,34 @@ export function createChessPreview({ scene, camera, renderer, brain, character, 
   function frame() {
     const L = LAYOUTS[layout];
     const pitch = degToRad(L.pitch);
-    const view = { up: -(pitch - degToRad(20)), back: 0.2, shrink: L.shrink, sink: L.sink };
+    const beside = L.keep === 'beside';
+    const view = { up: -(pitch - degToRad(20)), yaw: 0, x: 0, z: brainZ - 0.2, shrink: L.shrink, sink: L.sink };
     posture(view);
     const all = new THREE.Box3().setFromObject(brain);
     const faceBox = new THREE.Box3().setFromObject(face.mesh);
     const square = L.side / 8;
     // Seated lower, his legs are under the table, so the board can start at his face.
     const front = L.sink ? faceBox.max.z + 0.04 : all.max.z + 0.02;
-    const z = front + (8 + RIM * 2) * square / 2;
+    const half = (8 + RIM * 2) * square / 2;
+    const z = beside ? -0.5 + half : front + half;
     board.fit(L.side, z);
+    if (beside) {                     // on the table, next to the far right corner
+      view.x = half + (all.max.x - all.min.x) * 0.44;
+      view.z = z - half + 0.12;
+      view.yaw = -Math.atan2(view.x, z + 2.8 * Math.cos(pitch) - view.z);
+      posture(view);
+      all.setFromObject(brain);
+      faceBox.setFromObject(face.mesh);
+    }
 
     const points = [];
-    const half = L.side / 2 + RIM * square;
     for (const x of [-half, half]) for (const dz of [-half, half]) points.push(new THREE.Vector3(x, TOP, z + dz));
     for (const x of [-3.5, 3.5]) points.push(new THREE.Vector3(x * square, TOP + 1.3 * square, z - 3.5 * square));
     const corners = (b) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) =>
       new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z));
     // The face box has a clear margin around the drawn features.
-    const grown = faceBox.clone().expandByScalar(L.keep === 'face' ? -0.02 : 0.02);
-    points.push(...corners(grown));
+    if (beside) points.push(...outline(), new THREE.Vector3(0, TOP + 1.8 * square, z - 3.5 * square));
+    else points.push(...corners(faceBox.clone().expandByScalar(L.keep === 'face' ? -0.02 : 0.02)));
     const middleOf = all.getCenter(new THREE.Vector3());
     if (L.keep === 'whole') points.push(new THREE.Vector3(0, all.max.y, middleOf.z),
       new THREE.Vector3(all.min.x, middleOf.y, all.max.z - 0.1), new THREE.Vector3(all.max.x, middleOf.y, all.max.z - 0.1));
@@ -122,22 +147,24 @@ export function createChessPreview({ scene, camera, renderer, brain, character, 
 
     const { width, height } = size;
     const side = hidden ? 56 : L.panel(width);
-    const k = Math.min((width - side * 2) / (x1 - x0), (height - 6) / (y1 - y0));   // focal length in px
-    const cx = width / 2 - k * (x0 + x1) / 2, cy = height / 2 + k * (y0 + y1) / 2;
+    // D keeps the board in the middle and lets the Brain use the space to its right.
+    const reach = beside ? 2 * Math.max(-x0, x1) : x1 - x0;
+    const k = Math.min((width - side * 2) / reach, (height - 6) / (y1 - y0));   // focal length in px
+    const cx = width / 2 - (beside ? 0 : k * (x0 + x1) / 2), cy = height / 2 + k * (y0 + y1) / 2;
     Object.assign(view, { eye: probe.position.clone(), turn: probe.quaternion.clone(),
       lens: [-cx / k, (width - cx) / k, cy / k, (cy - height) / k] });
     for (const el of root.querySelectorAll('.cp')) el.style.width = `${L.panel(width)}px`;
     return view;
   }
 
-  function apply(view) {
+  function apply(view, pose) {
     camera.position.copy(view.eye);
     camera.quaternion.copy(view.turn);
     const n = camera.near, [l, r, t, b] = view.lens;
     camera.projectionMatrix.makePerspective(l * n, r * n, t * n, b * n, n, camera.far);
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     camera.updateMatrixWorld(true);
-    posture(view);
+    posture(view, pose);
   }
 
   function glideTo(target, instant) {
@@ -149,7 +176,7 @@ export function createChessPreview({ scene, camera, renderer, brain, character, 
 
   const between = (a, b, t) => ({
     eye: a.eye.clone().lerp(b.eye, t), turn: a.turn.clone().slerp(b.turn, t), lens: a.lens.map((v, i) => lerp(v, b.lens[i], t)),
-    up: lerp(a.up, b.up, t), back: lerp(a.back, b.back, t), shrink: lerp(a.shrink, b.shrink, t), sink: lerp(a.sink, b.sink, t),
+    up: lerp(a.up, b.up, t), yaw: lerp(a.yaw, b.yaw, t), x: lerp(a.x, b.x, t), z: lerp(a.z, b.z, t), shrink: lerp(a.shrink, b.shrink, t), sink: lerp(a.sink, b.sink, t),
   });
 
   // ---- sizes on screen ----
@@ -231,10 +258,12 @@ export function createChessPreview({ scene, camera, renderer, brain, character, 
 
   function tap(ray) {
     if (!open || progress < 1) return;
+    const onBrain = ray.intersectObject(brain, true).length > 0;
     const piece = ray.intersectObjects(board.pieces(), false)[0]?.object.userData.square ?? null;
     const point = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -TOP), new THREE.Vector3());
     const local = point && board.group.worldToLocal(point);
     const { square, unclear } = readTap(local && { x: local.x + 4, y: local.z + 4 }, squareSize, piece);
+    if (onBrain && !square && !unclear) return behavior.emit('tap');
     board.mark('wrong', null);
     if (unclear) {
       if (test) { test.unclear++; scores[layout].unclear++; keep(); report(); }
@@ -316,18 +345,29 @@ export function createChessPreview({ scene, camera, renderer, brain, character, 
         }
         return out;
       };
-      return { face: rect(face.mesh), brain: rect(brain), board: rect(board.group), pieces: board.pieces().map(rect), size };
+      const squares = [];
+      for (let col = 0; col <= 8; col++) for (let row = 0; row <= 8; row++) squares.push(screenPoint(col, row));
+      const xs = squares.map((p) => p.x), ys = squares.map((p) => p.y);
+      const grid = { l: Math.min(...xs), r: Math.max(...xs), t: Math.min(...ys), b: Math.max(...ys) };
+      const skin = outline().filter((v) => v.y > TOP).map((v) => v.project(camera)).map((v) => ({ x: (v.x + 1) / 2 * size.width, y: (1 - v.y) / 2 * size.height }));
+      // Points of the Brain that fall on a playing square (the board's edges are slanted).
+      const [a, b, c, d] = [screenPoint(0, 0), screenPoint(8, 0), screenPoint(8, 8), screenPoint(0, 8)];
+      const inside = (p) => [[a, b], [b, c], [c, d], [d, a]].every(([m, n]) => (n.x - m.x) * (p.y - m.y) - (n.y - m.y) * (p.x - m.x) > 0);
+      const brainOnBoard = skin.filter(inside).length;
+      const hisBox = { l: Math.min(...skin.map((p) => p.x)), r: Math.max(...skin.map((p) => p.x)),
+        t: Math.min(...skin.map((p) => p.y)), b: Math.max(...skin.map((p) => p.y)) };
+      return { face: rect(face.mesh), brain: hisBox, brainOnBoard, board: rect(board.group), grid, corner: screenPoint(8, 0), pieces: board.pieces().map(rect), size };
     },
     // Called every frame after the game's own updates, so it has the last word.
-    update(ms) {
+    update(ms, pose) {
       const width = renderer.domElement.clientWidth, height = renderer.domElement.clientHeight;
       if (!started || width !== size.width || height !== size.height) { started = true; show(true); }
       if (progress < 1) {
         progress = Math.min(1, progress + ms / GLIDE);
         now = between(from, to, smoothstep(progress, 0, 1));
-        apply(now);
+        apply(now, pose);
         if (progress === 1) { now = to; refresh(); }
-      } else apply(now);
+      } else apply(now, pose);
     },
   };
 }

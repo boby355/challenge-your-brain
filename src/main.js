@@ -238,7 +238,7 @@ try {
   let chess = null;
   if (new URLSearchParams(location.search).has('chess-preview')) {
     const { createChessPreview } = await import('./games/chess/preview.js');
-    chess = createChessPreview({ scene, camera, renderer, brain, character, face, feet,
+    chess = createChessPreview({ scene, camera, renderer, brain, character, face, behavior, shadow: brainShadow, feet,
       brainScale: BRAIN.scale, brainZ: BRAIN.z, reducedMotion });
     window.chessPreview = chess;
   }
@@ -254,7 +254,8 @@ try {
       behavior.emit('arrive');           // greet only once the player can see it
     }
     const ms = Math.min(clock.getDelta(), 0.5) * 1000;   // waiting time stays honest on slow phones
-    if (!chess) { behavior.update(ms); bubble.update(ms); }
+    behavior.update(ms);
+    if (!chess) bubble.update(ms);
     face.update(Math.min(ms, 100));
     camera.userData.update(Math.min(ms, 100));
     if (cards.screens.current === 'match') match.update(ms);
@@ -270,7 +271,7 @@ try {
     brain.position.set(0, pose.y, BRAIN.z + pose.z);
     brain.rotation.set(pose.rx, pose.ry, pose.rz);
     brain.scale.set(2 - pose.sy, pose.sy, 2 - pose.sy);
-    chess?.update(Math.min(ms, 100));
+    chess?.update(Math.min(ms, 100), pose);
     renderer.render(scene, camera);
   });
   document.getElementById('hint').hidden = false;
