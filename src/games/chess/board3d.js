@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { pieceShapes } from './pieces.js';
 import { clearShapes } from './pieces-clear.js';
+import { woodShapes } from './pieces-wood.js';
+import { createWood } from './wood.js';
 
 export const TOP = 0.022;                 // height of the playing surface (metres)
 export const RIM = 0.14;                  // border around the squares, in squares
@@ -10,16 +12,18 @@ const FILES = 'abcdefgh';
 export function createChessBoard() {
   const group = new THREE.Group();        // scaled so that one square = 1
   const mat = (color) => new THREE.MeshLambertMaterial({ color });
+  const plain = new THREE.Group();        // the flat board of layouts A–C
+  group.add(plain);
   const rim = new THREE.Mesh(new THREE.BoxGeometry(8 + RIM * 2, 0.16, 8 + RIM * 2), mat('#0f4f66'));
   rim.position.y = -0.11;
-  group.add(rim);
+  plain.add(rim);
   const tile = new THREE.BoxGeometry(1, 0.06, 1);
   const light = mat('#eefaff'), dark = mat('#3d9fb8');
   for (let row = 0; row < 8; row++) {
     for (let col = 0; col < 8; col++) {
       const mesh = new THREE.Mesh(tile, (row + col) % 2 ? dark : light);
       mesh.position.set(col - 3.5, -0.03, row - 3.5);   // row 0 is the far side
-      group.add(mesh);
+      plain.add(mesh);
     }
   }
   const mark = (color, opacity) => {
@@ -46,8 +50,30 @@ export function createChessBoard() {
   const shade = new THREE.CircleGeometry(0.47, 24).rotateX(-Math.PI / 2);
   const shadeSkin = new THREE.MeshBasicMaterial({ color: '#06222e', transparent: true, opacity: 0.3, depthWrite: false });
   let style = 'classic', shown = '';
+  let wood = null, woodPieces = null, woodBoard = null;    // made when first asked for
+  function dress(look) {
+    if (look === 'wood' && !wood) {
+      wood = createWood();
+      woodPieces = woodShapes();
+      woodBoard = wood.board(RIM);
+      group.add(woodBoard);
+    }
+    plain.visible = look !== 'wood';
+    if (woodBoard) woodBoard.visible = look === 'wood';
+  }
 
   function build(type, color) {
+    if (style === 'wood') {
+      const piece = new THREE.Group();
+      const mesh = new THREE.Mesh(woodPieces[type], wood.skins[color]);
+      mesh.castShadow = true;
+      const touching = new THREE.Mesh(shade, wood.contact);
+      touching.position.y = 0.004;
+      touching.scale.setScalar(type === 'p' ? 0.85 : 1.05);
+      touching.raycast = () => {};
+      piece.add(mesh, touching);
+      return piece;
+    }
     if (style !== 'clear') return new THREE.Mesh(shapes[type], skins[color]);
     const piece = new THREE.Group();
     for (const [part, geometry] of Object.entries(clear[type])) piece.add(new THREE.Mesh(geometry, tones[color][part]));
@@ -83,6 +109,7 @@ export function createChessBoard() {
     show(position, look = style) {
       style = look;
       shown = position;
+      dress(look);
       set.clear();
       position.split('/').forEach((line, row) => {
         let col = 0;
@@ -93,7 +120,7 @@ export function createChessBoard() {
           const square = FILES[col] + (8 - row);
           place(piece, square);
           // Black's knight looks the other way. The clear one leans toward the camera, so it is mirrored, not turned.
-          if (color === 'b' && c === 'n') style === 'clear' ? (piece.scale.x = -1) : (piece.rotation.y = Math.PI);
+          if (color === 'b' && c === 'n') style === 'classic' ? (piece.rotation.y = Math.PI) : (piece.scale.x = -1);
           piece.traverse((o) => Object.assign(o.userData, { square, type: c.toLowerCase(), color }));
           set.add(piece);
           col++;

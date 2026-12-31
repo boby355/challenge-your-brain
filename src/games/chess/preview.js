@@ -2,6 +2,7 @@
 // moves. It takes over the camera and the Brain's posture while it is open.
 import * as THREE from 'three';
 import { createChessBoard, TOP, RIM } from './board3d.js';
+import { chessShadows } from './wood.js';
 import { LAYOUTS } from './layouts.js';
 import { readTap, squareName } from './tap.js';
 
@@ -38,6 +39,7 @@ const CSS = `
 export function createChessPreview({ scene, camera, renderer, brain, character, face, behavior, shadow, feet, brainScale, brainZ, reducedMotion }) {
   behavior.context = 'match';           // he reacts as in a match: no idle speeches
   const board = createChessBoard();
+  chessShadows(renderer, scene);
   scene.add(board.group);
   board.show(START);
   document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));

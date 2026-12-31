@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { createChessBoard, TOP, RIM } from './board3d.js';
 import { LAYOUTS } from './layouts.js';
 import { readTap } from './tap.js';
+import { chessShadows } from './wood.js';
 
 const D = LAYOUTS.D;
 const GLIDE = 900, SLIDE = 380;
@@ -11,6 +12,7 @@ const { degToRad, lerp, smoothstep } = THREE.MathUtils;
 
 export function createChessView({ scene, camera, renderer, brain, character, face, shadow, feet, brainScale, brainZ, reducedMotion }) {
   const board = createChessBoard();
+  chessShadows(renderer, scene);
   board.show('8/8/8/8/8/8/8/8', D.set);
   board.group.visible = false;
   scene.add(board.group);
