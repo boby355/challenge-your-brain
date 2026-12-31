@@ -4,7 +4,7 @@ import { ChessGame } from './rules.js';
 import { randomMove } from './testOpponent.js';
 
 export const PLAYER = 'w';
-export const THINK_MS = 700;           // a short wait before the other side moves
+export const THINK_MS = 450;           // a short wait before the other side moves
 
 export class ChessMatch {
   // present(events, done): show a move, then call done. changed(match): redraw.
@@ -22,7 +22,7 @@ export class ChessMatch {
   start(fen = this.fen) {
     this.round++;
     this.game = new ChessGame(fen ? { fen } : {});
-    this.selected = this.pending = this.last = null;
+    this.selected = this.pending = this.last = this.early = null;
     this.#turn();
   }
 
@@ -42,7 +42,9 @@ export class ChessMatch {
   }
 
   tap(square) {
-    if (this.phase !== 'player' || !square) return;
+    if (!square) return;
+    if ((this.phase === 'moving' && this.game.turn !== PLAYER) || this.phase === 'opponent') this.early = square;
+    if (this.phase !== 'player') return;
     const target = this.targets().find((m) => m.to === square);
     if (target) {
       if (target.promotion) {
@@ -89,6 +91,9 @@ export class ChessMatch {
   #turn() {
     this.phase = this.game.over ? 'over' : this.game.turn === PLAYER ? 'player' : 'opponent';
     this.wait = THINK_MS;
+    // Only ever a selection of your own piece, never a move.
+    if (this.phase === 'player' && this.early && this.game.piece(this.early)?.color === PLAYER) this.selected = this.early;
+    if (this.phase !== 'opponent') this.early = null;
     this.changed(this);
   }
 

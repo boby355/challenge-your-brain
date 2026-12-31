@@ -65,13 +65,18 @@ export function createChessBoard() {
   function build(type, color) {
     if (style === 'wood') {
       const piece = new THREE.Group();
-      const mesh = new THREE.Mesh(woodPieces[type], wood.skins[color]);
-      mesh.castShadow = true;
-      const touching = new THREE.Mesh(shade, wood.contact);
-      touching.position.y = 0.004;
-      touching.scale.setScalar(type === 'p' ? 0.85 : 1.05);
-      touching.raycast = () => {};
-      piece.add(mesh, touching);
+      piece.add(new THREE.Mesh(woodPieces[type], wood.skins[color]));
+      const shadow = new THREE.Mesh(wood.sheet, wood.ground);
+      shadow.position.y = 0.004;
+      shadow.scale.setScalar(type === 'p' ? 0.8 : 1);
+      shadow.raycast = () => {};
+      shadow.name = 'shadow';
+      piece.add(shadow);
+      if (color === 'b') {
+        const edge = new THREE.Mesh(woodPieces[type], wood.edge);
+        edge.raycast = () => {};
+        piece.add(edge);
+      }
       return piece;
     }
     if (style !== 'clear') return new THREE.Mesh(shapes[type], skins[color]);
@@ -121,6 +126,8 @@ export function createChessBoard() {
           place(piece, square);
           // Black's knight looks the other way. The clear one leans toward the camera, so it is mirrored, not turned.
           if (color === 'b' && c === 'n') style === 'classic' ? (piece.rotation.y = Math.PI) : (piece.scale.x = -1);
+          const shadow = piece.getObjectByName('shadow');
+          if (shadow) shadow.scale.x *= Math.sign(piece.scale.x);
           piece.traverse((o) => Object.assign(o.userData, { square, type: c.toLowerCase(), color }));
           set.add(piece);
           col++;
@@ -128,6 +135,12 @@ export function createChessBoard() {
       });
     },
     pieces: () => set.children,
+    // Builds every material once, ahead of play, so the first move does not stall.
+    warm(renderer, scene, camera) {
+      this.decorate({ selected: 'a1', check: 'a1', last: ['a1'], dots: ['a1'], rings: ['a1'] });
+      renderer.compile(scene, camera);
+      this.decorate();
+    },
     // Where a piece stands on that square.
     place: (square) => new THREE.Vector3(FILES.indexOf(square[0]) - 3.5, 0, 4.5 - Number(square[1])),
     // { selected, check, last: [squares], dots: [squares], rings: [squares] }

@@ -4,15 +4,14 @@ import * as THREE from 'three';
 import { createChessBoard, TOP, RIM } from './board3d.js';
 import { LAYOUTS } from './layouts.js';
 import { readTap } from './tap.js';
-import { chessShadows } from './wood.js';
 
 const D = LAYOUTS.D;
-const GLIDE = 900, SLIDE = 380;
+const GLIDE = 900, SLIDE = 320;
+const STEP = 34;     // most a slide may advance in one frame: a slow frame delays it, never makes it jump
 const { degToRad, lerp, smoothstep } = THREE.MathUtils;
 
 export function createChessView({ scene, camera, renderer, brain, character, face, shadow, feet, brainScale, brainZ, reducedMotion }) {
   const board = createChessBoard();
-  chessShadows(renderer, scene);
   board.show('8/8/8/8/8/8/8/8', D.set);
   board.group.visible = false;
   scene.add(board.group);
@@ -146,6 +145,7 @@ export function createChessView({ scene, camera, renderer, brain, character, fac
       size = measure();
       board.group.visible = true;
       glide(frame());
+      board.warm(renderer, scene, camera);
     },
     leave() {
       if (!wanted) return;
@@ -204,11 +204,14 @@ export function createChessView({ scene, camera, renderer, brain, character, fac
       }
       apply(now, pose);
       if (slide) {
-        if (running) slide.time += ms;
+        if (running) slide.time += Math.min(ms, STEP);
         const t = Math.min(1, slide.time / SLIDE), e = smoothstep(t, 0, 1);
         for (const s of slide.steps) {
           s.piece.position.lerpVectors(s.start, s.end, e);
-          s.piece.position.y += Math.sin(Math.PI * e) * 0.45;
+          const lift = Math.sin(Math.PI * e) * 0.45;
+          s.piece.position.y += lift;
+          const shadow = s.piece.getObjectByName?.('shadow');
+          if (shadow) shadow.position.y = 0.004 - lift;            // it stays on the board
         }
         slide.taken?.scale.copy(slide.base).multiplyScalar(Math.max(0.001, 1 - e));
         if (t === 1) finishSlide();

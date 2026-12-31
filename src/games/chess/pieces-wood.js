@@ -2,7 +2,7 @@
 // Units: one board square = 1. One geometry per piece; grooves are shaded in it.
 // No piece is wider or taller than the set it replaces, so touch is unchanged.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { sculpt, sphere, rod, blend } from './sculpt.js';
 
 function plain(g, shade = 1) {
@@ -10,7 +10,8 @@ function plain(g, shade = 1) {
   if (!out.attributes.color) out.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(out.attributes.position.count * 3).fill(shade), 3));
   return out;
 }
-const join = (...parts) => mergeGeometries(parts.flat().map((g) => plain(g)));
+// Shared corners are stored once: the same shape for about a fifth of the work each frame.
+const join = (...parts) => mergeVertices(mergeGeometries(parts.flat().map((g) => plain(g))));
 // A turned profile: [radius, height] pairs. Repeating a point makes a sharp edge.
 const lathe = (points) => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), 24);
 const bead = (r, y, tube) => new THREE.TorusGeometry(r, tube, 5, 24).rotateX(Math.PI / 2).translate(0, y, 0);

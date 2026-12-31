@@ -124,3 +124,13 @@ test('20 random games: every marker is legal and leaves the own king safe', () =
     }
   }
 });
+
+test('a piece touched during the other turn is selected when yours begins, never moved', () => {
+  const m = start(undefined, { opponent: () => ({ from: 'e7', to: 'e5' }) });
+  m.tap('e2'); m.tap('e4');
+  m.tap('g1');                                          // too early
+  assert.equal(m.selected, null);
+  m.update(THINK_MS + 1);
+  assert.equal(m.selected, 'g1');
+  assert.equal(m.game.history.length, 2);
+});

@@ -106,7 +106,9 @@ export function createChessPlay({ behavior, motion, quiet, active, ...table }) {
 
   function fitPanel() {
     const edge = view.there && view.edges();
-    if (edge) panel.style.width = `${Math.round(Math.max(112, Math.min(180, edge.left - 14)))}px`;
+    if (!edge) return;
+    const width = `${Math.round(Math.max(112, Math.min(180, edge.left - 14)))}px`;
+    if (panel.style.width !== width) panel.style.width = width;
   }
 
   const begin = (fen) => {
