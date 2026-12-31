@@ -3,7 +3,7 @@
 import { Screens } from './screens.js';
 
 export const GAMES = [{ name: 'إكس أو', id: 'tictactoe', ready: true }, { name: 'أونو', id: 'uno', ready: true }, { name: 'لودو' },
-  { name: 'الشطرنج' }, { name: 'الجكلة' }];
+  { name: 'الشطرنج', id: 'chess' }, { name: 'الجكلة' }];
 
 // `games` holds what can be played: { id: { panel, start(), stop(), over } }.
 export function setupCards({ behavior, games, onMatch, onChat }) {
@@ -62,9 +62,11 @@ export function setupCards({ behavior, games, onMatch, onChat }) {
     b.className = 'game';
     b.innerHTML = '<span></span><small></small>';
     b.firstChild.textContent = game.name;
-    b.lastChild.textContent = game.ready ? 'العب الآن' : 'قريباً';
-    if (game.ready) { b.classList.add('ready'); b.dataset.game_id = game.id; }
-    b.addEventListener('click', () => (game.ready ? start(game.id) : behavior.emit('game_unavailable', { game: game.name })));
+    // A game under test is not `ready`, but can be started where it has been loaded (a hidden address).
+    const trial = !game.ready && Boolean(games[game.id]);
+    b.lastChild.textContent = game.ready ? 'العب الآن' : trial ? 'تجربة داخلية' : 'قريباً';
+    if (game.ready || trial) { b.classList.add('ready'); b.dataset.game_id = game.id; }
+    b.addEventListener('click', () => (game.ready || trial ? start(game.id) : behavior.emit('game_unavailable', { game: game.name })));
     list.insertBefore(b, list.querySelector('[data-close]'));
   }
 

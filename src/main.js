@@ -169,8 +169,21 @@ try {
     else view.close();
   };
 
+  // Chess under development (stage 3): loaded only at this address.
+  let chessPlay = null;
+  if (new URLSearchParams(location.search).has('chess-play')) {
+    const { createChessPlay } = await import('./games/chess/play.js');
+    chessPlay = createChessPlay({ scene, camera, renderer, brain, character, face, shadow: brainShadow, feet,
+      brainScale: BRAIN.scale, brainZ: BRAIN.z, reducedMotion, behavior, motion,
+      quiet: () => { behavior.reset(); bubble.hide(); },
+      active: () => cards?.screens.current === 'match' });
+    games.chess = chessPlay.game;
+    window.chessPlay = chessPlay;
+  }
+
   cards = setupCards({ behavior, games, onChat, onMatch: (on, id) => {
-    camera.userData.view(on ? 'game' : 'home', reducedMotion);
+    // Chess brings its own view; the other games share the raised one.
+    camera.userData.view(on && id !== 'chess' ? 'game' : 'home', reducedMotion);
     document.body.toggleAttribute('data-match', on);
     if (on) document.body.dataset.playing = id;
     else delete document.body.dataset.playing;
@@ -200,7 +213,10 @@ try {
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1,
       1 - ((e.clientY - r.top) / r.height) * 2), camera);
     if (chess) return chess.tap(ray);
-    if (cards.playing) {
+    if (cards.playing === 'chess') {
+      if (cards.screens.current === 'match') chessPlay.tap(ray);
+      else if (cards.screens.current === 'settings') cards.close();
+    } else if (cards.playing) {
       const cell = cards.playing === 'tictactoe' ? board.pick(ray) : null;
       // The board only listens once the camera has arrived and no question is open.
       if (cell !== null && cards.screens.current === 'match' && !camera.userData.moving()) match.tap(cell);
@@ -272,6 +288,7 @@ try {
     brain.rotation.set(pose.rx, pose.ry, pose.rz);
     brain.scale.set(2 - pose.sy, pose.sy, 2 - pose.sy);
     chess?.update(Math.min(ms, 100), pose);
+    chessPlay?.update(Math.min(ms, 100), cards.screens.current === 'match', pose);
     renderer.render(scene, camera);
   });
   document.getElementById('hint').hidden = false;

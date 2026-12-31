@@ -62,6 +62,20 @@ export function createChessBoard() {
   const set = new THREE.Group();
   group.add(set);
 
+  // Markers for play. None of them can be touched: a tap goes through to the square.
+  const flat = (color, opacity, over = false) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, depthTest: !over });
+  const lie = (g) => g.rotateX(-Math.PI / 2);
+  const shapesOf = {
+    dot: [lie(new THREE.CircleGeometry(0.17, 24)), flat('#12824a', 0.92, true), 0.02],
+    dotRim: [lie(new THREE.RingGeometry(0.17, 0.22, 24)), flat('#ffffff', 0.9, true), 0.02],
+    ring: [lie(new THREE.RingGeometry(0.4, 0.5, 40)), flat('#f0453a', 0.95), 0.016],
+    selected: [lie(new THREE.PlaneGeometry(0.96, 0.96)), flat('#ffc21a', 0.85), 0.008],
+    last: [lie(new THREE.PlaneGeometry(0.96, 0.96)), flat('#ffe27a', 0.55), 0.005],
+    check: [lie(new THREE.PlaneGeometry(0.98, 0.98)), flat('#f0453a', 0.75), 0.01],
+  };
+  const signs = new THREE.Group();
+  group.add(signs);
+
   const place = (object, square, y = 0) => object.position.set(FILES.indexOf(square[0]) - 3.5, y, 4.5 - Number(square[1]));
   return {
     group,
@@ -87,6 +101,27 @@ export function createChessBoard() {
       });
     },
     pieces: () => set.children,
+    // Where a piece stands on that square.
+    place: (square) => new THREE.Vector3(FILES.indexOf(square[0]) - 3.5, 0, 4.5 - Number(square[1])),
+    // { selected, check, last: [squares], dots: [squares], rings: [squares] }
+    decorate({ selected = null, check = null, last = [], dots = [], rings = [] } = {}) {
+      signs.clear();
+      const add = (kind, square) => {
+        const [geometry, material, y] = shapesOf[kind];
+        const sign = new THREE.Mesh(geometry, material);
+        sign.userData = { kind, square };
+        sign.renderOrder = kind.startsWith('dot') ? 3 : 1;
+        sign.raycast = () => {};
+        place(sign, square, y);
+        signs.add(sign);
+      };
+      for (const square of last) add('last', square);
+      if (check) add('check', check);
+      if (selected) add('selected', selected);
+      for (const square of dots) { add('dot', square); add('dotRim', square); }
+      for (const square of rings) add('ring', square);
+    },
+    signs: () => signs.children.map((m) => ({ ...m.userData })),
     // Changes the set without changing the position.
     look(next) { if (next !== style) this.show(shown, next); },
     mark(name, square) {
